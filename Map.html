@@ -1236,11 +1236,16 @@
       return Math.sqrt(bestDistanceSq);
     };
 
-    const cellPriorityFromWeights = (signal, weights) =>
-      (weights.water * signal.waterScore) +
-      (weights.road * signal.roadScore) +
-      (weights.border * signal.borderScore) +
-      (weights.weight * signal.weightScore);
+    const cellPriorityFromWeights = (signal, config) => {
+  // Example: you can give weights to each factor
+  // config = { weight: 0.7, road: 0.2, water: 0.1 }  
+      return (
+        (signal.weightScore ?? 0) * (config.weight ?? 1) +
+        (signal.roadScore ?? 0) * (config.road ?? 0) +
+        (signal.waterScore ?? 0) * (config.water ?? 0) +
+        (signal.borderScore ?? 0) * (config.border ?? 0)
+      );
+    };
 
     const cellPriorityByProfile = (profile, signal, seasonConfig) => {
       const weights = seasonConfig.profilePriority?.[profile] || seasonConfig.profilePriority.default;
@@ -1281,13 +1286,20 @@
       const maxWaterDistance = Math.max(...waterDistances, 1e-9);
       const maxBorderDistance = Math.max(...borderDistances, 1e-9);
 
-      const cellSignals = eligibleCells.map((cell, idx) => {
-        const roadScore = 1 - (roadDistances[idx] / maxRoadDistance);
-        const waterScore = 1 - (waterDistances[idx] / maxWaterDistance);
-        const borderScore = 1 - (borderDistances[idx] / maxBorderDistance);
-        const weightScore = (cell.weight - minWeight) / weightSpan;
-        return { roadScore, waterScore, weightScore, borderScore };
-      });
+      const computeCellSignals = (eligibleCells) => {
+        const weights = eligibleCells.map(c => c.weight);
+        const minWeight = Math.min(...weights);
+        const maxWeight = Math.max(...weights);
+        const weightSpan = maxWeight - minWeight || 1; // avoid division by zero
+
+        return eligibleCells.map((cell) => ({
+          weightScore: (cell.weight - minWeight) / weightSpan,
+          // Optional: keep other signals if you still want road/water/border
+          roadScore: cell.roadScore ?? 0,
+          waterScore: cell.waterScore ?? 0,
+          borderScore: cell.borderScore ?? 0,
+        }));
+      };
 
       const plan = optimizeCountsFromBudget(budget, seasonConfig);
 
@@ -1310,6 +1322,8 @@
         eligibleCells,
         (_, idx) => cellPriorityFromWeights(cellSignals[idx], seasonConfig.patrolPriority.vehicle)
       );
+
+      
 
       eligibleCells.forEach((cell, idx) => {
         const key = toCellKey(cell.row, cell.col);
@@ -1347,6 +1361,18 @@
       }
       renderWildlifeOverlay();
       return { seasonConfig, budget, plan, people, footPeople, horsePeople, vehiclePeople };
+    };
+
+    const allocateResources = (totalResources, eligibleCells, signals, config) => {
+      // Compute priority for each cell
+      const priorities = signals.map(signal => cellPriorityFromWeights(signal, config));
+
+      // Normalize priorities to sum = 1
+      const totalPriority = priorities.reduce((sum, p) => sum + p, 0) || 1;
+      const normalized = priorities.map(p => p / totalPriority);
+
+      // Allocate resources proportionally
+      return normalized.map(fraction => Math.round(fraction * totalResources));
     };
 
     const applyEvenControlAllocations = () => {
