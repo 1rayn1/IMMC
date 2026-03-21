@@ -1,0 +1,2855 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Etosha Grid Map</title>
+  <h1>Etosha Grid Map</h1>
+  <style>
+    :root {
+      --cols: 20;
+      --rows: 8;
+      --line-color: rgba(255, 255, 255, 0.32);
+      --axis-color: rgba(255, 80, 80, 0.95);
+      --label-bg: rgba(0, 0, 0, 0.6);
+      --map-bg: #eef3e4;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      font-family: Arial, sans-serif;
+      background: #fff;
+      color: #000;
+    }
+
+    .wrapper {
+      width: min(95vw, 1200px);
+      display: grid;
+      gap: 10px;
+      justify-items: center;
+    }
+
+    .map {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 2048 / 780;
+      line-height: 0;
+      border: 2px solid #000;
+      background: var(--map-bg);
+    }
+
+    .color-fill-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .color-fill-layer svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .fill-main-border {
+      fill: rgb(70, 185, 100);
+      stroke: none;
+      opacity: 1;
+    }
+
+    .fill-salt-basin {
+      fill: rgb(45, 120, 220);
+      stroke: none;
+      opacity: 1;
+    }
+
+    .controls {
+      padding: 14px 16px;
+      border: 1px solid rgba(0, 0, 0, 0.25);
+      border-radius: 14px;
+      background: #fff;
+      font-size: 13px;
+      line-height: 1.4;
+      width: min(100%, 560px);
+      box-sizing: border-box;
+      text-align: center;
+      width: 100vw;
+      max-width: none;
+      margin-left: calc(50% - 50vw);
+      margin-right: calc(50% - 50vw);
+      border-left: 0;
+      border-right: 0;
+      border-radius: 0;
+    }
+
+    .controls label {
+      color: #111;
+    }
+
+    .choice-bar {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(110px, 1fr));
+      gap: 8px;
+      align-items: stretch;
+      margin-bottom: 6px;
+    }
+
+    .choice-bar label {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin: 0;
+      padding: 7px 12px;
+      border: 1px solid rgba(0, 0, 0, 0.22);
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.03);
+      white-space: nowrap;
+    }
+
+    .resource-panel {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(0, 0, 0, 0.2);
+      display: grid;
+      gap: 4px;
+      min-width: 220px;
+      width: 100%;
+      justify-items: center;
+    }
+
+    .resource-panel-title {
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .resource-row {
+      display: grid;
+      grid-template-columns: 1fr 96px;
+      align-items: center;
+      gap: 6px;
+      width: min(100%, 430px);
+    }
+
+    .resource-row span {
+      font-size: 12px;
+      color: #111;
+    }
+
+    .resource-row input {
+      width: 100%;
+      box-sizing: border-box;
+      font-size: 12px;
+      padding: 5px 8px;
+      border: 1px solid rgba(0, 0, 0, 0.25);
+      border-radius: 10px;
+    }
+
+    .resource-row select {
+      width: 100%;
+      box-sizing: border-box;
+      font-size: 12px;
+      padding: 5px 8px;
+      border: 1px solid rgba(0, 0, 0, 0.25);
+      border-radius: 10px;
+    }
+
+    .resource-actions {
+      margin-top: 4px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .resource-actions button {
+      font-size: 12px;
+      padding: 6px 12px;
+      border: 1px solid rgba(0, 0, 0, 0.25);
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .simulation-controls {
+      margin-top: 6px;
+      display: grid;
+      gap: 6px;
+      justify-items: center;
+    }
+
+    .simulation-controls-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .simulation-controls-row input {
+      width: 90px;
+      box-sizing: border-box;
+      font-size: 12px;
+      padding: 5px 8px;
+      border: 1px solid rgba(0, 0, 0, 0.25);
+      border-radius: 10px;
+    }
+
+    .simulation-controls-row button {
+      font-size: 12px;
+      padding: 6px 12px;
+      border: 1px solid rgba(0, 0, 0, 0.25);
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .resource-status {
+      margin-top: 2px;
+      font-size: 11px;
+      color: #111;
+      text-align: center;
+    }
+
+    .timeline-wrap {
+      margin-top: 6px;
+      display: grid;
+      gap: 4px;
+    }
+
+    .timeline-bar {
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.14);
+      overflow: hidden;
+    }
+
+    .timeline-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #ff9f1a, #8a2be2);
+      transition: width 120ms linear;
+    }
+
+    .control-case-panel {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(0, 0, 0, 0.35);
+      display: grid;
+      gap: 6px;
+      justify-items: center;
+    }
+
+    .control-case-title {
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .control-case-panel button {
+      font-size: 12px;
+      padding: 6px 12px;
+      border: 1px solid rgba(0, 0, 0, 0.25);
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .grid {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      background-image:
+        repeating-linear-gradient(
+          to right,
+          transparent 0,
+          transparent calc((100% / var(--cols)) - 1px),
+          var(--line-color) calc((100% / var(--cols)) - 1px),
+          var(--line-color) calc(100% / var(--cols))
+        ),
+        repeating-linear-gradient(
+          to bottom,
+          transparent 0,
+          transparent calc((100% / var(--rows)) - 1px),
+          var(--line-color) calc((100% / var(--rows)) - 1px),
+          var(--line-color) calc(100% / var(--rows))
+        );
+    }
+
+    .heat-layer {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: repeat(20, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .heat-cell {
+      position: relative;
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      box-sizing: border-box;
+      pointer-events: auto;
+      cursor: pointer;
+    }
+    .heat-cell .holistic-cell-label {
+      display: none;
+      position: absolute;
+      bottom: 1px;
+      right: 2px;
+      color: #fff;
+      font-size: 9px;
+      font-weight: 700;
+      text-shadow: 0 0 4px rgba(0,0,0,.9);
+      pointer-events: none;
+      line-height: 1;
+      opacity: 0.92;
+      white-space: nowrap;
+    }
+    .heat-layer.show-holistic .heat-cell .holistic-cell-label {
+      display: block;
+    }
+
+    .axis {
+      position: absolute;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .axis-x {
+      left: 0;
+      width: 100%;
+      height: 2px;
+      background: var(--axis-color);
+      transform: translateY(-1px);
+    }
+
+    .axis-y {
+      top: 0;
+      height: 100%;
+      width: 2px;
+      background: var(--axis-color);
+      transform: translateX(-1px);
+    }
+
+    .points-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .sim-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    .wildlife-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .sim-dot {
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.45);
+    }
+
+    .sim-dot-rhino {
+      background: #ff9f1a;
+      border: 1px solid rgba(90, 45, 0, 0.9);
+    }
+
+    .sim-dot-hunter {
+      background: #8a2be2;
+      border: 1px solid rgba(35, 0, 65, 0.9);
+      opacity: 0.85;
+    }
+
+    .wildlife-dot {
+      position: absolute;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      opacity: 0.8;
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+    }
+
+    .wildlife-panel {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(0, 0, 0, 0.2);
+      display: grid;
+      gap: 4px;
+    }
+
+    .wildlife-row {
+      display: grid;
+      grid-template-columns: 16px 14px 1fr;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: #111;
+    }
+
+    .wildlife-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 0, 0, 0.45);
+    }
+
+    .roads-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .roads-layer svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      shape-rendering: geometricPrecision;
+    }
+
+    .major-road-outline {
+      fill: none;
+      stroke: rgba(0, 0, 0, 0.75);
+      stroke-width: 2.3;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .major-road-line {
+      fill: none;
+      stroke: #7b2cff;
+      stroke-width: 1.35;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+      opacity: 0.95;
+      filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.8));
+      vector-effect: non-scaling-stroke;
+    }
+
+    .minor-road-line {
+      fill: none;
+      stroke: #ff5fb0;
+      stroke-width: 0.8;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+      opacity: 0.95;
+      filter: drop-shadow(0 0 0.5px rgba(0, 0, 0, 0.55));
+      vector-effect: non-scaling-stroke;
+    }
+
+    .map-border-line {
+      fill: none;
+      stroke: #000;
+      stroke-width: 1.1;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+      opacity: 0.98;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .salt-basin-line {
+      fill: none;
+      stroke: #000;
+      stroke-width: 1.1;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+      opacity: 0.98;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .point {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #00e5ff;
+      border: 1px solid #001e25;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5);
+      transform: translate(-50%, -50%);
+    }
+
+    .label {
+      display: none;
+      position: absolute;
+      padding: 2px 6px;
+      font-size: 14px;
+      line-height: 1.2;
+      background: var(--label-bg);
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      pointer-events: none;
+    }
+
+    .top-right { top: 8px; right: 8px; }
+    .bottom-left { bottom: 8px; left: 8px; }
+    .origin { transform: translate(-50%, -50%); z-index: 4; }
+  </style>
+</head>
+  <body>
+  <div class="wrapper">
+      <div class="controls">
+        <div class="choice-bar">
+          <label><input type="checkbox" id="toggle-wells" checked /> Waterholes</label>
+          <label><input type="checkbox" id="toggle-roads" checked /> Roads</label>
+          <label><input type="checkbox" id="toggle-axes" checked /> Axes</label>
+          <label><input type="checkbox" id="toggle-colors" /> Colors</label>
+          <label><input type="checkbox" id="toggle-grid" checked /> Grid</label>
+          <label><input type="checkbox" id="toggle-holistic-grid" /> Show cell protection index</label>
+        </div>
+        <div class="wildlife-panel">
+          <div class="resource-panel-title">Wildlife Overlay</div>
+          <label><input type="checkbox" id="toggle-wildlife" checked /> Show wildlife dots</label>
+          <div id="wildlife-toggles"></div>
+        </div>
+        <div class="resource-panel">
+          <div class="resource-panel-title">Auto Resource Allocation</div>
+          <div id="resource-inputs"></div>
+          <div class="resource-actions">
+            <button type="button" id="apply-auto-allocations">Apply Auto</button>
+            <button type="button" id="run-year-simulation">Run Simulation</button>
+            <button type="button" id="toggle-sim-mode">Toggle Mode</button>
+          </div>
+          <div class="simulation-controls">
+            <div class="simulation-controls-row">
+              <button type="button" id="pause-simulation" disabled>Pause</button>
+              <input type="number" id="jump-year" placeholder="Year" min="2000" max="2100" />
+              <input type="number" id="jump-day" placeholder="Day" min="1" max="365" />
+              <button type="button" id="jump-to-time" disabled>Go To Time</button>
+            </div>
+          </div>
+          <div class="resource-status" id="resource-status"></div>
+          <div class="resource-status" id="simulation-status"></div>
+          <div class="resource-status" id="holistic-index-status">Holistic protection index: --</div>
+          <div class="timeline-wrap">
+            <div class="resource-status" id="timeline-label">Timeline</div>
+            <div class="timeline-bar"><div class="timeline-fill" id="timeline-fill"></div></div>
+          </div>
+          <div class="control-case-panel">
+            <div class="control-case-title">Control Case (Evenly Spread Resources)</div>
+            <button type="button" id="run-control-simulation">Run Control Simulation</button>
+            <div class="resource-status" id="control-simulation-status"></div>
+            <div class="timeline-wrap">
+              <div class="resource-status" id="control-timeline-label">Control Timeline</div>
+              <div class="timeline-bar"><div class="timeline-fill" id="control-timeline-fill"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    <div class="map">
+      <div class="color-fill-layer">
+        <svg id="color-fill-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <polygon id="fill-main-border" class="fill-main-border"></polygon>
+          <polygon id="fill-salt-basin" class="fill-salt-basin"></polygon>
+        </svg>
+      </div>
+      <div class="heat-layer" id="heat-layer"></div>
+      <div class="grid"></div>
+      <div class="axis axis-x" id="axis-x"></div>
+      <div class="axis axis-y" id="axis-y"></div>
+      <div class="roads-layer">
+        <svg id="roads-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <g id="road-lines-group"></g>
+          <g id="border-group"></g>
+        </svg>
+      </div>
+      <div class="points-layer" id="points-layer"></div>
+      <div class="wildlife-layer" id="wildlife-layer"></div>
+      <div class="sim-layer" id="sim-layer"></div>
+
+      <div class="label top-right">(10.9, 4)</div>
+      <div class="label bottom-left">(-10, -4)</div>
+      <div class="label origin" id="origin-label">(0, 0)</div>
+      <div class="label" id="major-road-label">major road</div>
+      <div id="holistic-index-bottom" style="position:absolute; left:50%; bottom:8px; transform:translateX(-50%); background:rgba(0,0,0,0.7); color:#fff; padding:6px 12px; border-radius:8px; font-size:12px; z-index: 10; pointer-events:none;">Holistic protection index: --</div>
+    </div>
+  </div>
+
+  <script src="cell-importance.js"></script>
+  <script src="allocations.js"></script>
+  <script src="Map.js"></script>
+  <script>
+    const coordinates = [
+      [-9.29, -0.96], [-8.93, -1.02], [-9.54, -1.35], [-9.44, -1.54], [-8.85, -1.87],
+      [-8.6, -1.61], [-7.69, -1.35], [-6.83, -1.47], [-8.89, -0.39], [-6.83, -0.75],
+      [-6.85, -0.08], [-4.86, -0.21], [-4.31, -0.07], [-3.49, -0.17], [-2.75, -1.54],
+      [-0.76, -1.25], [0.17, -1.92], [-2.24, -0.23], [-0.22, -0.28], [0.06, -0.74],
+      [0.49, -0.75], [0.89, -0.23], [1.06, -0.67], [1.16, -1.64], [1.33, -2.62],
+      [1.67, -1.24], [1.88, -1.58], [2.3, -1.15], [2.29, -1.86], [2.75, -2.12],
+      [3.29, -2.64], [3.23, -1.78], [2.58, -1], [3.14, -0.71], [3.62, -0.54],
+      [3.74, -0.65], [3.78, -0.46], [4.31, -0.6], [5.47, -2.64], [7.35, -2.66],
+      [6.83, -1.63], [8, -1.52], [5.16, -0.68], [5.29, -0.52], [5.88, -0.38],
+      [8.41, -0.39], [5.83, -0.19], [5.23, -0.03], [6.89, 0], [-1.67, -0.05],
+      [-2.9, -0.02], [-6.22, -0.01], [-7.98, 0], [-8.15, 0.14], [-5.58, -0.01],
+      [-6.45, 0.84], [-7.23, 1.71], [-4.67, 1.67], [-2.82, 0.54], [-1.29, 1.56],
+      [0.73, 1.68], [5.27, 0.21], [6.72, 0.06], [7.18, 0.49], [7.65, 0.41],
+      [8.32, 0.67], [8.6, 0.96], [8.29, 1.07], [8.43, 1.19], [8.2, 1.26],
+      [8.15, 1.33], [6.88, 0.8], [9, 1.43], [8.85, 1.82], [8.27, 1.93],
+      [7.66, 2.45], [7.33, 3.3]
+    ];
+
+    const majorRoadCoordinates = [
+      [-8.9782, -2.6783], [-8.8098, -2.6446], [-8.675, -2.5772], [-8.6413, -2.4762], [-8.6555, -2.3912],
+      [-8.7121, -2.3062], [-8.783, -2.1787], [-8.698, -2.1362], [-8.6696, -2.0654], [-8.6838, -1.9946],
+      [-8.5988, -1.8105], [-8.4855, -1.6122], [-8.4005, -1.5272], [-8.2589, -1.4564], [-8.2022, -1.3714],
+      [-8.1456, -1.343], [-8.0323, -1.3005], [-7.8906, -1.2864], [-7.7348, -1.2297], [-7.5932, -1.1447],
+      [-7.3665, -1.0173], [-7.0974, -0.8756], [-6.885, -0.6773], [-6.7575, -0.6348], [-6.7008, -0.479],
+      [-6.6017, -0.4365], [-6.5734, -0.394], [-6.5309, -0.394], [-6.5025, -0.3516], [-6.4317, -0.3232],
+      [-6.3467, -0.2241], [-6.2476, -0.1958], [-6.1343, -0.0824], [-6.0068, -0.0541], [-5.8227, -0.0541],
+      [-5.5252, -0.0966], [-5.3411, -0.1249], [-5.1003, -0.1249], [-4.8453, -0.1391], [-4.6046, -0.1391],
+      [-4.0946, -0.1391], [-3.8255, -0.0683], [-3.5706, -0.1108], [-3.1457, -0.1108], [-2.919, -0.0966],
+      [-2.8482, -0.0824], [-2.7207, -0.1108], [-2.5083, -0.1108], [-2.3525, -0.1391], [-1.6443, -0.1674],
+      [-1.5593, -0.1816], [-1.5451, -0.2382], [-1.4318, -0.4649], [-1.276, -0.6207], [-1.1485, -0.6632],
+      [-1.0635, -0.6632], [-0.9361, -0.819], [-0.6953, -0.9889], [-0.4687, -1.0173], [-0.1995, -1.0456],
+      [-0.0154, -1.0456], [0.1262, -1.0031], [0.1971, -0.9606], [0.2537, -1.0173], [0.367, -1.0173],
+      [0.5087, -0.8331], [0.6503, -0.9748], [0.7636, -1.1023], [0.8911, -1.2581], [0.9619, -1.3997],
+      [0.9902, -1.4422], [1.0469, -1.4139], [1.0611, -1.3714], [1.1461, -1.428], [1.2027, -1.513],
+      [1.2594, -1.6122], [1.401, -1.5555], [1.6701, -1.513], [1.8826, -1.4988], [2.5341, -1.1164],
+      [2.6758, -1.0881], [2.7608, -1.1447], [2.8882, -1.0598], [3.1149, -0.9464], [3.2282, -0.8898],
+      [3.3415, -0.7198], [3.4831, -0.7198], [3.6531, -0.7623], [3.7664, -0.7623], [3.8231, -0.6632],
+      [3.8655, -0.6207], [3.9364, -0.5782], [4.163, -0.6065], [4.2055, -0.5499], [4.2905, -0.4365],
+      [4.3471, -0.3799], [4.4604, -0.3232], [4.6871, -0.2524], [4.857, -0.1674], [4.9137, -0.1674],
+      [5.027, -0.1391], [5.0553, -0.0399], [5.0837, 0.045], [5.282, 0.045], [5.5086, 0.0025],
+      [5.6502, 0.0734], [5.8768, 0.2008], [6.0468, 0.2008], [6.1601, 0.13], [6.2734, 0.0875],
+      [6.4434, 0.1583], [6.5426, 0.1583], [6.6134, 0.13], [6.7267, 0.1017], [6.7833, 0.1725],
+      [6.7692, 0.2433], [6.8542, 0.2717], [6.9675, 0.3142], [7.0383, 0.3991], [7.0241, 0.4983],
+      [7.0383, 0.5691], [7.1091, 0.6399], [7.2224, 0.6683], [7.4207, 0.7674], [7.4349, 0.8241],
+      [7.5057, 0.7816], [7.5907, 0.7532], [7.6615, 0.6966], [7.7465, 0.7532], [7.789, 0.8382],
+      [7.8173, 0.8666], [7.9306, 0.909], [8.0298, 0.8099], [8.1714, 0.7957], [8.2847, 0.9232],
+      [8.4122, 1.079], [8.2564, 1.2773], [8.2281, 1.4756], [8.1714, 2.0422], [8.1573, 2.1272],
+      [8.0864, 2.2121], [7.6474, 2.8212], [7.6049, 2.892], [7.5765, 2.9628], [7.4774, 3.0053],
+      [7.2933, 3.147], [7.1233, 3.3736]
+    ];
+
+    const minorRoadCoordinates = [
+      [-6.2575, -0.1467], [-6.9052, -0.0], [-6.3552, -0.0122], [-6.3186, -0.0978], [-7.2719, -0.0489],
+      [-7.4185, 0.0], [-7.6752, 0.0244], [-7.9441, 0.0611], [-8.2618, 0.0733], [-8.5185, 0.0122],
+      [-8.7262, -0.0733], [-8.7874, -0.0978], [-8.8485, -0.1955], [-9.0073, -0.33], [-9.0318, -0.4155],
+      [-8.9585, -0.5378], [-8.8973, -0.6722], [-8.824, -0.8311], [-8.7262, -1.0266], [-8.6163, -1.1122],
+      [-8.5429, -1.2099], [-8.4696, -1.4788], [-8.4696, -1.5033], [-8.9585, -0.8555], [-9.0562, -0.8922],
+      [-9.264, -0.88], [-9.4229, -0.88], [-9.5329, -0.9044], [-9.594, -0.9533], [-9.5573, -1.0633],
+      [-9.5818, -1.2099], [-9.4229, -1.3688], [-9.3495, -1.4422], [-9.3618, -1.5521], [-9.3251, -1.6621],
+      [-9.2273, -1.6988], [-9.2151, -1.8332], [-9.1662, -1.8455], [-9.1418, -1.9188], [-9.0073, -2.0166],
+      [-8.8973, -1.9432], [-8.8362, -1.9432], [-8.8118, -2.0655], [-8.7874, -2.151], [-8.5307, -1.1244],
+      [-8.384, -1.2099], [-8.2129, -1.2955], [-8.1518, -1.3566]
+    ];
+
+    const minorRoadCoordinates2 = [
+      [0.2198, -0.9354], [0.0563, -0.8058], [0.1071, -0.8452], [0.1465, -0.8847], [-0.0394, -0.7044],
+      [-0.0563, -0.6255], [-0.1071, -0.5748], [-0.1014, -0.5015], [-0.1521, -0.4001], [-0.2029, -0.3606],
+      [-0.0789, -0.3212], [-0.0394, -0.3325], [0.0056, -0.3437], [0.0902, -0.2761], [0.2141, -0.2705],
+      [0.3494, -0.2705], [0.4621, -0.2367], [0.7776, -0.2592], [0.879, -0.2592], [0.879, -0.3832],
+      [0.8734, -0.4846], [0.8114, -0.5297], [0.7663, -0.6086], [0.7325, -0.6818], [0.648, -0.6874],
+      [0.5804, -0.7438], [0.5522, -0.7889]
+    ];
+
+    const minorRoadCoordinates3 = [
+      [-7.1756, -0.9343], [-7.0411, -1.0913], [-7.1084, -1.0539], [-7.1383, -1.0091],
+      [-7.0261, -1.181], [-6.9813, -1.2258], [-6.8841, -1.3529], [-6.8692, -1.4501]
+    ];
+
+    const minorRoadCoordinates4 = [
+      [1.3454, -2.6428], [1.239, -2.4301], [1.2284, -2.494], [1.3081, -2.5578], [1.3134, -2.4301],
+      [1.356, -2.4301], [1.3985, -2.4355], [1.4092, -2.4674], [1.4623, -2.4674], [1.4677, -2.4993],
+      [1.5208, -2.5205], [1.5581, -2.5205], [1.6219, -2.494], [1.707, -2.4089], [1.707, -2.3291],
+      [1.7495, -2.2281], [1.7389, -2.1589], [1.6857, -2.0366], [1.675, -1.9409], [1.7123, -1.8186],
+      [1.691, -1.7389]
+    ];
+
+    const minorRoadCoordinates5 = [
+      [1.7367, -2.2425], [1.8257, -2.2919], [1.796, -2.2919], [1.7663, -2.287], [1.8356, -2.1634],
+      [1.8652, -1.9953], [1.8899, -1.931], [1.9295, -1.8815], [1.9789, -1.8766], [1.9839, -1.9063],
+      [1.9888, -1.931], [2.0383, -1.9903], [2.058, -2.0843], [2.0927, -2.0991], [2.1025, -2.1139],
+      [2.1025, -2.1634], [2.1273, -2.1436], [2.1372, -2.0892], [2.1718, -1.9903], [2.236, -1.931],
+      [2.2657, -1.8865]
+    ];
+
+    const minorRoadCoordinates6 = [
+      [2.3386, -1.8986], [2.5364, -1.9925], [2.4523, -1.9431], [2.4029, -1.9282], [2.6155, -2.0222],
+      [2.749, -2.0222], [2.8281, -2.0073], [2.927, -1.953], [3.0703, -1.9035], [3.1643, -1.8145],
+      [3.1544, -1.77], [3.0852, -1.7057], [3.0456, -1.6266], [2.9319, -1.5723], [2.9121, -1.5673],
+      [2.7984, -1.4882], [2.7935, -1.3646], [2.7045, -1.2657], [2.6451, -1.1372], [2.2397, -1.8541],
+      [2.1408, -1.8392], [2.0865, -1.7799], [2.0815, -1.6613], [1.9826, -1.5871], [1.9431, -1.5179]
+    ];
+
+    const minorRoadCoordinates7 = [
+      [3.7312, -0.7614], [3.7312, -0.7614], [3.742, -0.8083], [3.7456, -0.848], [3.7673, -0.8769],
+      [3.8106, -0.8769], [3.8791, -0.8696], [3.973, -0.8949], [4.0307, -0.8155], [4.0668, -0.8733],
+      [4.1209, -0.913], [4.2039, -0.8696], [4.2689, -0.8696], [4.3699, -0.8696], [4.4601, -0.8588],
+      [4.5467, -0.8336], [4.6766, -0.8336], [4.7488, -0.8336], [4.8354, -0.8336], [4.9076, -0.8552],
+      [5.005, -0.8733], [5.1349, -0.8733], [5.1962, -0.9093], [5.2937, -0.9382], [5.3514, -0.949],
+      [5.3117, -0.8011], [5.2937, -0.7145], [5.2395, -0.6279], [5.2143, -0.5521], [5.1746, -0.5413],
+      [5.0699, -0.516], [5.0375, -0.4438], [5.0014, -0.4294], [4.9364, -0.3753], [4.8462, -0.3464],
+      [4.7344, -0.267]
+    ];
+
+    const minorRoadCoordinates8 = [
+      [4.7414, -0.2575], [5.0511, -0.4501], [4.9378, -0.3633], [4.8547, -0.3406], [5.1531, -0.5294],
+      [5.2173, -0.5219], [5.2626, -0.6579], [5.2702, -0.7863], [5.3155, -0.9184], [5.4137, -1.0242],
+      [5.5043, -0.994], [5.5836, -0.9147], [5.7158, -0.8845], [5.7951, -0.8656], [5.7838, -0.7976],
+      [5.7196, -0.6767], [5.7763, -0.5483], [5.7536, -0.4803], [5.7951, -0.401], [5.7687, -0.2764],
+      [5.9877, -0.2575], [6.0973, -0.2575], [6.2408, -0.2311], [6.3352, -0.2386], [6.373, -0.2613],
+      [6.4447, -0.216], [6.305, -0.1707], [6.2295, -0.0725], [6.2483, -0.0423], [6.2219, -0.0234],
+      [6.2106, 0.0597], [5.8291, -0.8278], [5.95, -0.8316], [5.9802, -0.7825], [6.0142, -0.7938],
+      [6.0217, -0.7636], [6.0557, -0.7636], [6.052, -0.7221], [6.0557, -0.7221], [6.0822, -0.7069],
+      [6.0557, -0.6881], [6.0935, -0.6427], [6.237, -0.6276], [6.3503, -0.6352], [6.4938, -0.6579],
+      [6.6298, -0.7258], [6.5882, -0.6012], [6.558, -0.5181], [6.5505, -0.4161], [6.5542, -0.3293],
+      [6.6676, -0.2311], [6.7393, -0.2311], [6.6864, -0.1065], [6.6751, -0.0951], [6.6751, -0.0611],
+      [6.6638, -0.0083], [6.6638, 0.1013]
+    ];
+
+    const mapBorderCoordinates = [
+      [-0.8128, 2.0846], [-0.5375, 3.3956], [-0.6424, 2.845], [-0.7473, 2.3205],
+      [8.8626, 3.3825], [9.5575, 3.1596], [9.741, 2.8318], [9.859, 2.6745], [9.8066, 2.5959],
+      [9.8066, 2.5434], [9.4133, 2.5434], [9.0593, 2.5303], [9.0593, 2.1239], [9.0724, 1.5995],
+      [9.1117, 1.4815], [9.1379, 1.4159], [9.1248, 1.193], [9.2035, 0.7735], [9.2035, 0.7735],
+      [9.7017, -1.4553], [9.7148, -1.5732], [9.6492, -1.6781], [9.6361, -1.8092], [8.784, -2.8187],
+      [7.8662, -3.3038], [7.486, -3.5136], [6.7518, -3.8807], [6.0439, -3.5529], [5.2966, -3.5136],
+      [4.8246, -3.4087], [4.3264, -3.4087], [3.9069, -3.2907], [3.3956, -3.1727], [3.0941, -3.0285],
+      [2.6614, -3.0023], [2.2157, -2.9236], [1.7437, -2.8318], [1.2848, -2.7138], [1.1275, -2.5959],
+      [0.9046, -2.4516], [0.7342, -2.3599], [0.3015, -2.373], [-0.0524, -2.3599], [-0.5113, -2.2681],
+      [-1.0095, -2.2025], [-1.5732, -2.1239], [-1.901, -2.0846], [-2.0977, -2.0583], [-2.137, -2.0059],
+      [-2.2943, -2.0452], [-2.6221, -2.0583], [-3.0941, -1.9928], [-3.0809, -1.8486], [-3.2776, -1.8748],
+      [-3.5005, -1.9534], [-3.7365, -2.0452], [-4.0118, -1.9797], [-4.4182, -1.8879], [-4.6411, -1.8355],
+      [-4.9295, -1.8617], [-5.2966, -1.9272], [-5.7292, -2.0321], [-5.9259, -2.0452], [-6.4896, -2.0846],
+      [-6.8043, -2.0846], [-7.368, -2.0714], [-7.8925, -2.0714], [-8.4693, -2.1239], [-8.5742, -2.1239],
+      [-8.5742, -2.7138], [-8.1809, -2.7138], [-8.1809, -3.3956], [-9.1248, -3.3956], [-9.0724, -3.2645],
+      [-9.0724, -3.1465], [-8.9937, -3.0547], [-8.8888, -2.9498], [-8.8888, -2.609], [-8.9937, -2.3468],
+      [-9.1117, -2.2681], [-9.1511, -2.2025], [-9.3346, -2.1108], [-9.4001, -2.0977], [-9.8197, -0.8522],
+      [-9.7803, -0.4326], [-9.4395, -0.1442], [-8.9413, 0.1835], [-8.4693, 0.4982], [-8.076, 0.7211],
+      [-7.6827, 0.9702], [-8.1153, 1.311], [-8.3775, 2.2943], [-8.0498, 2.2812], [-7.8007, 2.2812],
+      [-7.486, 2.2812], [-6.9092, 2.3337], [-5.6899, 2.4254], [-4.8508, 2.5303], [-3.9593, 2.5827],
+      [-3.1203, 2.5303], [-2.1501, 2.3861], [-1.2324, 2.2025]
+    ];
+
+    const saltBasinCoordinates = [
+      [4.4597, 3.3816], [3.5815, 2.8013], [3.8481, 3.0052], [4.2088, 3.1934], [3.3933, 2.6915],
+      [3.2365, 2.4877], [2.9542, 2.2681], [2.5151, 1.8917], [2.3269, 1.7663], [2.1858, 1.876],
+      [2.3112, 1.9074], [2.4524, 2.0172], [2.5622, 2.0956], [2.7033, 2.2211], [2.7033, 2.4092],
+      [2.5308, 2.5504], [2.374, 2.4092], [2.2799, 2.2838], [2.1387, 2.2211], [2.0133, 2.2367],
+      [1.9192, 2.2838], [1.8721, 2.4563], [1.8408, 2.4249], [1.8408, 2.2995], [1.8251, 2.2367],
+      [1.731, 2.127], [1.5898, 2.0015], [1.4016, 1.876], [1.1507, 1.6094], [0.8841, 1.2801],
+      [0.6802, 0.7469], [0.7116, 0.1353], [0.8684, -0.2568], [0.9469, -0.5548], [1.0723, -0.743],
+      [1.2135, -1.0252], [1.4173, -1.2605], [1.4801, -1.3232], [1.5428, -1.2134], [1.6212, -1.2134],
+      [1.731, -1.2448], [1.8251, -1.3546], [2.0133, -1.2918], [2.3426, -1.1507], [2.5778, -1.0566],
+      [2.719, -1.0252], [2.8915, -0.743], [2.8601, -0.6645], [2.7347, -0.5704], [2.8288, -0.445],
+      [2.9385, -0.4764], [3.0013, -0.5548], [3.1424, -0.5391], [3.2208, -0.5391], [3.2679, -0.6332],
+      [3.2679, -0.743], [3.4874, -0.6018], [3.754, -0.492], [3.9265, -0.2882], [4.0677, -0.2097],
+      [4.2245, -0.1941], [4.3343, -0.2568], [4.6323, -0.1], [4.7891, -0.0686], [4.9145, -0.0843],
+      [5.0243, 0.0412], [5.2439, 0.1196], [5.385, 0.198], [5.6359, 0.245], [5.7457, 0.198],
+      [5.8869, 0.2607], [6.1221, 0.1666], [6.1691, 0.1353], [6.2476, 0.1039], [6.373, 0.1823],
+      [6.5298, 0.2137], [6.7024, 0.1666], [6.6867, 0.4176], [6.7808, 0.6998], [6.9376, 0.9351],
+      [7.2826, 0.9351], [7.5022, 0.9037], [7.6747, 0.9194], [7.8785, 0.9037], [8.0824, 0.888],
+      [8.2863, 0.9664], [8.2706, 1.0919], [8.1922, 1.233], [8.0981, 1.3115], [8.0981, 1.3899],
+      [8.004, 1.4526], [7.8315, 1.3585], [7.7531, 1.2174], [7.6904, 1.0605], [7.6119, 1.1546],
+      [7.5806, 1.3271], [7.4081, 1.4683], [7.2983, 1.3899], [7.2826, 1.5781], [7.3924, 1.5781],
+      [7.6119, 1.4997], [7.6747, 1.6408], [7.706, 1.7035], [7.8001, 1.7192], [7.9413, 1.9074],
+      [7.9726, 2.0015], [8.0511, 2.0015], [8.0981, 2.0642], [8.0511, 2.1113], [7.9413, 2.221],
+      [7.8942, 2.2681], [7.7688, 2.4249], [7.659, 2.4249], [7.5178, 2.3622], [7.4394, 2.3151],
+      [7.2826, 2.2054], [7.1728, 2.0329], [7.0787, 1.8447], [6.9376, 1.7663], [6.9062, 1.8133],
+      [6.969, 2.0329], [6.9376, 2.1897], [6.8905, 2.2681], [6.9376, 2.3622], [6.9219, 2.472],
+      [6.9219, 2.6288], [7.0944, 2.5347], [7.2042, 2.6445], [7.3453, 2.8327], [7.5022, 2.9895],
+      [7.5022, 3.3659]
+    ];
+
+    const xMin = -10;
+    const xMax = 10.9;
+    const yMin = -4;
+    const yMax = 4;
+
+    const pointsLayer = document.getElementById("points-layer");
+    const wildlifeLayer = document.getElementById("wildlife-layer");
+    const simLayer = document.getElementById("sim-layer");
+    const heatLayer = document.getElementById("heat-layer");
+    const roadsSvg = document.getElementById("roads-svg");
+    const fillMainBorder = document.getElementById("fill-main-border");
+    const fillSaltBasin = document.getElementById("fill-salt-basin");
+    const roadLinesGroup = document.getElementById("road-lines-group");
+    const borderGroup = document.getElementById("border-group");
+    const axisX = document.getElementById("axis-x");
+    const axisY = document.getElementById("axis-y");
+    const originLabel = document.getElementById("origin-label");
+    const majorRoadLabel = document.getElementById("major-road-label");
+    const toggleWells = document.getElementById("toggle-wells");
+    const toggleRoads = document.getElementById("toggle-roads");
+    const toggleAxes = document.getElementById("toggle-axes");
+    const toggleColors = document.getElementById("toggle-colors");
+    const toggleGrid = document.getElementById("toggle-grid");
+    const toggleHolisticGrid = document.getElementById("toggle-holistic-grid");
+    const toggleWildlife = document.getElementById("toggle-wildlife");
+    const wildlifeTogglesContainer = document.getElementById("wildlife-toggles");
+    const resourceInputsContainer = document.getElementById("resource-inputs");
+    const applyAutoAllocationsButton = document.getElementById("apply-auto-allocations");
+    const runYearSimulationButton = document.getElementById("run-year-simulation");
+    const runControlSimulationButton = document.getElementById("run-control-simulation");
+    const toggleSimModeButton = document.getElementById("toggle-sim-mode");
+    const pauseSimulationButton = document.getElementById("pause-simulation");
+    const jumpToTimeButton = document.getElementById("jump-to-time");
+    const jumpYearInput = document.getElementById("jump-year");
+    const jumpDayInput = document.getElementById("jump-day");
+    const resourceStatus = document.getElementById("resource-status");
+    const simulationStatus = document.getElementById("simulation-status");
+    const timelineLabel = document.getElementById("timeline-label");
+    const timelineFill = document.getElementById("timeline-fill");
+    const controlSimulationStatus = document.getElementById("control-simulation-status");
+    const controlTimelineLabel = document.getElementById("control-timeline-label");
+    const controlTimelineFill = document.getElementById("control-timeline-fill");
+    const gridLayer = document.querySelector(".grid");
+
+    const RESOURCE_CATALOG = [
+      { key: "Security Cameras (S)", unitCost: 450, existing: 0, priority: 1.05, profile: "camera" },
+      { key: "CCTV", unitCost: 450, existing: 0, priority: 0.95, profile: "camera" },
+      { key: "Fixed Observation Towers (T)", unitCost: 15000, existing: 0, priority: 1.2, profile: "tower" },
+      { key: "Air Wing", unitCost: 1336500, existing: 0, priority: 0.92, profile: "air" },
+      { key: "GPS Tracking Collars (G)", unitCost: 2970, existing: 0, priority: 0.88, profile: "gps" },
+      { key: "K9 Units", unitCost: null, existing: 5, priority: 1.0, profile: "k9" }
+    ];
+    const PEOPLE_TYPES = [
+      { key: "Foot patrol", profile: "foot" },
+      { key: "Horse patrol", profile: "horse" },
+      { key: "Vehicle patrol", profile: "vehicle" }
+    ];
+    const ALLOCATION_RESOURCE_KEYS = [...PEOPLE_TYPES.map((t) => t.key), ...RESOURCE_CATALOG.map((r) => r.key)];
+    const BUDGET_KEY = "budget-usd";
+    const PEOPLE_KEY = "total-people";
+    const SEASON_KEY = "season";
+    const SIM_MODE_KEY = "sim-mode";
+    const START_RHINOS_KEY = "start-rhinos";
+    const SIM_YEARS_KEY = "sim-years";
+    const START_YEAR_KEY = "start-year";
+    const SIM_SPEED_KEY = "sim-speed";
+    const ADAPTIVE_YEARLY_KEY = "adaptive-yearly";
+    const HUNTERS_DRY_KEY = "sim-hunters-dry";
+    const HUNTERS_WET_KEY = "sim-hunters-wet";
+    const CAMP_POINTS = [
+      { x: -4.6, y: 0.4 }, // Okaukuejo approximate
+      { x: 0.8, y: 0.7 }, // Halali approximate
+      { x: 6.9, y: 0.95 } // Namutoni approximate
+    ];
+    const WILDLIFE_GROUPS = [
+      {
+        id: "megaherbivores",
+        label: "Critically Endangered Megaherbivores",
+        shortLabel: "Megaherbivores",
+        color: "#ff5a5f",
+        importance: 0.95,
+        baseDry: [2800, 2900],
+        baseWet: [2800, 2900]
+      },
+      {
+        id: "predators",
+        label: "Large Predators",
+        shortLabel: "Predators",
+        color: "#ffd166",
+        importance: 0.7,
+        baseDry: [800, 1250],
+        baseWet: [800, 1250]
+      },
+      {
+        id: "plains",
+        label: "Plains Species",
+        shortLabel: "Plains",
+        color: "#06d6a0",
+        importance: 0.44,
+        baseDry: [51000, 80000],
+        baseWet: [51000, 80000]
+      },
+      {
+        id: "specialized",
+        label: "Specialized & Rare Species",
+        shortLabel: "Specialized",
+        color: "#4cc9f0",
+        importance: 0.67,
+        baseDry: [2500, 6000],
+        baseWet: [2500, 6000]
+      },
+      {
+        id: "birds",
+        label: "Birds",
+        shortLabel: "Birds",
+        color: "#b388eb",
+        importance: 0.54,
+        baseDry: [2280000, 3980000],
+        baseWet: [2000000, 4000000]
+      }
+    ];
+    const SEASON_CONFIG = {
+      dry: {
+        label: "Dry Season",
+        resourcePriorityMultiplier: {
+          "Security Cameras (S)": 1.25,
+          "CCTV": 1.25,
+          "Fixed Observation Towers (T)": 1.2,
+          "Air Wing": 1.05,
+          "GPS Tracking Collars (G)": 1.15,
+          "K9 Units": 1.2
+        },
+        patrolShare: { foot: 0.42, horse: 0.2, vehicle: 0.38 },
+        patrolPriority: {
+          foot: { water: 0.6, road: 0.05, border: 0.15, weight: 0.2 },
+          horse: { water: 0.15, road: 0.05, border: 0.6, weight: 0.2 },
+          vehicle: { water: 0.05, road: 0.7, border: 0.05, weight: 0.2 }
+        },
+        profilePriority: {
+          camera: { water: 0.45, road: 0.35, border: 0.05, weight: 0.15 },
+          tower: { water: 0.5, road: 0.2, border: 0.1, weight: 0.2 },
+          air: { water: 0.2, road: 0.3, border: 0.1, weight: 0.4 },
+          gps: { water: 0.25, road: 0.2, border: 0.05, weight: 0.5 },
+          k9: { water: 0.45, road: 0.1, border: 0.2, weight: 0.25 },
+          default: { water: 0.2, road: 0.2, border: 0.2, weight: 0.4 }
+        }
+      },
+      wet: {
+        label: "Wet Season",
+        resourcePriorityMultiplier: {
+          "Security Cameras (S)": 1.05,
+          "CCTV": 1.1,
+          "Fixed Observation Towers (T)": 1.2,
+          "Air Wing": 1.35,
+          "GPS Tracking Collars (G)": 1.3,
+          "K9 Units": 1.2
+        },
+        patrolShare: { foot: 0.4, horse: 0.4, vehicle: 0.2 },
+        patrolPriority: {
+          foot: { water: 0.2, road: 0.05, border: 0.35, weight: 0.4 },
+          horse: { water: 0.1, road: 0.1, border: 0.55, weight: 0.25 },
+          vehicle: { water: 0.05, road: 0.45, border: 0.15, weight: 0.35 }
+        },
+        profilePriority: {
+          camera: { water: 0.2, road: 0.25, border: 0.1, weight: 0.45 },
+          tower: { water: 0.2, road: 0.15, border: 0.2, weight: 0.45 },
+          air: { water: 0.05, road: 0.15, border: 0.25, weight: 0.55 },
+          gps: { water: 0.1, road: 0.1, border: 0.2, weight: 0.6 },
+          k9: { water: 0.15, road: 0.05, border: 0.35, weight: 0.45 },
+          default: { water: 0.15, road: 0.15, border: 0.25, weight: 0.45 }
+        }
+      }
+    };
+    const resourceInputByKey = {};
+    let heatCellMeta = [];
+    let borderCellKeys = new Set();
+    let borderOrderedForSimulation = [];
+    let entryPointsForSimulation = [];
+    let activeSaltBasinPolygon = [];
+    let simulationRunning = false;
+    let simulationPaused = false;
+    let simulationJumpRequest = null;
+    let simulationStartYear = new Date().getFullYear();
+    let simulationTotalDays = 0;
+    let lastOptimizedRhinoResult = null;
+    const wildlifeToggleById = {};
+
+    const toScreenPercent = (x, y) => {
+      const leftPercent = ((x - xMin) / (xMax - xMin)) * 100;
+      const topPercent = ((yMax - y) / (yMax - yMin)) * 100;
+      return [leftPercent, topPercent];
+    };
+
+    const EPS = 1e-9;
+
+    const orientation = (a, b, c) => {
+      const value = (b[1] - a[1]) * (c[0] - b[0]) - (b[0] - a[0]) * (c[1] - b[1]);
+      if (Math.abs(value) < EPS) return 0;
+      return value > 0 ? 1 : 2;
+    };
+
+    const onSegment = (a, b, c) =>
+      b[0] <= Math.max(a[0], c[0]) + EPS &&
+      b[0] >= Math.min(a[0], c[0]) - EPS &&
+      b[1] <= Math.max(a[1], c[1]) + EPS &&
+      b[1] >= Math.min(a[1], c[1]) - EPS;
+
+    const segmentsIntersect = (p1, q1, p2, q2) => {
+      const o1 = orientation(p1, q1, p2);
+      const o2 = orientation(p1, q1, q2);
+      const o3 = orientation(p2, q2, p1);
+      const o4 = orientation(p2, q2, q1);
+
+      if (o1 !== o2 && o3 !== o4) return true;
+      if (o1 === 0 && onSegment(p1, p2, q1)) return true;
+      if (o2 === 0 && onSegment(p1, q2, q1)) return true;
+      if (o3 === 0 && onSegment(p2, p1, q2)) return true;
+      if (o4 === 0 && onSegment(p2, q1, q2)) return true;
+      return false;
+    };
+
+    const uncrossPolyline = (coords) => {
+      const path = coords.slice();
+      let changed = true;
+      let guard = 0;
+
+      while (changed && guard < 500) {
+        changed = false;
+        guard += 1;
+
+        for (let i = 0; i < path.length - 3; i += 1) {
+          for (let j = i + 2; j < path.length - 1; j += 1) {
+            const a = path[i];
+            const b = path[i + 1];
+            const c = path[j];
+            const d = path[j + 1];
+
+            if (segmentsIntersect(a, b, c, d)) {
+              const reversed = path.slice(i + 1, j + 1).reverse();
+              path.splice(i + 1, j - i, ...reversed);
+              changed = true;
+            }
+          }
+        }
+      }
+
+      return path;
+    };
+
+    const removeSequentialDuplicates = (coords) => {
+      if (coords.length === 0) return [];
+      const cleaned = [coords[0]];
+      for (let i = 1; i < coords.length; i += 1) {
+        const prev = cleaned[cleaned.length - 1];
+        const curr = coords[i];
+        if (Math.abs(prev[0] - curr[0]) > EPS || Math.abs(prev[1] - curr[1]) > EPS) {
+          cleaned.push(curr);
+        }
+      }
+      return cleaned;
+    };
+
+    activeSaltBasinPolygon = removeSequentialDuplicates(saltBasinCoordinates);
+
+    const scalePolygon = (coords, scale) => {
+      if (!coords.length) return [];
+      const cx = coords.reduce((sum, p) => sum + p[0], 0) / coords.length;
+      const cy = coords.reduce((sum, p) => sum + p[1], 0) / coords.length;
+      return coords.map(([x, y]) => [cx + (x - cx) * scale, cy + (y - cy) * scale]);
+    };
+
+    const samePoint = (a, b) => Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6;
+
+    const pointInPolygon = (point, polygon) => {
+      const [x, y] = point;
+      let inside = false;
+      for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+        const xi = polygon[i][0];
+        const yi = polygon[i][1];
+        const xj = polygon[j][0];
+        const yj = polygon[j][1];
+        const intersects = ((yi > y) !== (yj > y)) &&
+          (x < ((xj - xi) * (y - yi)) / ((yj - yi) || 1e-12) + xi);
+        if (intersects) inside = !inside;
+      }
+      return inside;
+    };
+
+    const borderSourceForZone = removeSequentialDuplicates(mapBorderCoordinates);
+    const topStartForZone = [-0.8128, 2.0846];
+    const topAForZone = [-0.6424, 2.845];
+    const topBForZone = [-0.7473, 2.3205];
+    const topLeftForZone = [-0.5375, 3.3956];
+    const topRightForZone = [8.7184, 3.3956];
+    const borderRemainderForZone = borderSourceForZone.filter((p) =>
+      !samePoint(p, topStartForZone) &&
+      !samePoint(p, topAForZone) &&
+      !samePoint(p, topBForZone) &&
+      !samePoint(p, topLeftForZone) &&
+      !samePoint(p, topRightForZone)
+    );
+    const zonePolygon = [
+      topStartForZone,
+      topAForZone,
+      topBForZone,
+      topLeftForZone,
+      topRightForZone,
+      ...borderRemainderForZone
+    ];
+
+    const clampCellIndex = (value, min, max) => Math.max(min, Math.min(max, value));
+    const toCellPosition = (x, y) => {
+      const col = clampCellIndex(
+        Math.floor(((x - xMin) / (xMax - xMin)) * 20) + 1,
+        1,
+        20
+      );
+      const row = clampCellIndex(
+        Math.floor(((yMax - y) / (yMax - yMin)) * 8) + 1,
+        1,
+        8
+      );
+      return { row, col };
+    };
+    const getCellCenter = (row, col) => ({
+      x: xMin + ((col - 0.5) * (xMax - xMin) / 20),
+      y: yMax - ((row - 0.5) * (yMax - yMin) / 8)
+    });
+    const getCellBounds = (row, col) => {
+      const cellWidth = (xMax - xMin) / 20;
+      const cellHeight = (yMax - yMin) / 8;
+      const left = xMin + ((col - 1) * cellWidth);
+      const right = left + cellWidth;
+      const top = yMax - ((row - 1) * cellHeight);
+      const bottom = top - cellHeight;
+      return { left, right, top, bottom };
+    };
+    const pointInRect = (x, y, rect) =>
+      x >= rect.left - EPS &&
+      x <= rect.right + EPS &&
+      y >= rect.bottom - EPS &&
+      y <= rect.top + EPS;
+    const isCellInsidePark = (row, col) => {
+      const rect = getCellBounds(row, col);
+      const corners = [
+        [rect.left, rect.top],
+        [rect.right, rect.top],
+        [rect.right, rect.bottom],
+        [rect.left, rect.bottom]
+      ];
+
+      if (corners.some((corner) => pointInPolygon(corner, zonePolygon))) return true;
+      if (zonePolygon.some(([x, y]) => pointInRect(x, y, rect))) return true;
+
+      const cellEdges = [
+        [corners[0], corners[1]],
+        [corners[1], corners[2]],
+        [corners[2], corners[3]],
+        [corners[3], corners[0]]
+      ];
+
+      for (let i = 0; i < zonePolygon.length; i += 1) {
+        const a = zonePolygon[i];
+        const b = zonePolygon[(i + 1) % zonePolygon.length];
+        for (let j = 0; j < cellEdges.length; j += 1) {
+          const [c, d] = cellEdges[j];
+          if (segmentsIntersect(a, b, c, d)) return true;
+        }
+      }
+
+      return false;
+    };
+    const toCellKey = (row, col) => `${row}-${col}`;
+    const makeEmptyAllocations = () =>
+      ALLOCATION_RESOURCE_KEYS.reduce((acc, key) => {
+        acc[key] = 0;
+        return acc;
+      }, {});
+
+    const createDefaultInputs = () => {
+      const defaults = {};
+      defaults[BUDGET_KEY] = 500000;
+      defaults[PEOPLE_KEY] = 120;
+      defaults[SEASON_KEY] = "dry";
+      defaults[SIM_MODE_KEY] = "wildlife";
+      defaults[START_RHINOS_KEY] = 200;
+      defaults[SIM_YEARS_KEY] = 5;
+      defaults[HUNTERS_DRY_KEY] = 6;
+      defaults[HUNTERS_WET_KEY] = 4;
+      if (Array.isArray(window.ALLOCATIONS_DATA)) {
+        let peopleTotal = 0;
+        window.ALLOCATIONS_DATA.forEach((entry) => {
+          peopleTotal += Number(entry.allocations?.["Foot patrol"] || 0);
+          peopleTotal += Number(entry.allocations?.["Horse patrol"] || 0);
+          peopleTotal += Number(entry.allocations?.["Vehicle patrol"] || 0);
+        });
+        if (peopleTotal > 0) defaults[PEOPLE_KEY] = peopleTotal;
+      }
+      return defaults;
+    };
+
+    const buildResourceInputs = (inputs) => {
+      resourceInputsContainer.innerHTML = "";
+
+      const budgetRow = document.createElement("div");
+      budgetRow.className = "resource-row";
+      const budgetLabel = document.createElement("span");
+      budgetLabel.textContent = "Budget (USD)";
+      const budgetInput = document.createElement("input");
+      budgetInput.type = "number";
+      budgetInput.min = "0";
+      budgetInput.step = "100";
+      budgetInput.value = String(inputs[BUDGET_KEY] ?? 500000);
+      budgetRow.appendChild(budgetLabel);
+      budgetRow.appendChild(budgetInput);
+      resourceInputsContainer.appendChild(budgetRow);
+      resourceInputByKey[BUDGET_KEY] = budgetInput;
+
+      const peopleRow = document.createElement("div");
+      peopleRow.className = "resource-row";
+      const peopleLabel = document.createElement("span");
+      peopleLabel.textContent = "People (total)";
+      const peopleInput = document.createElement("input");
+      peopleInput.type = "number";
+      peopleInput.min = "0";
+      peopleInput.step = "1";
+      peopleInput.value = String(inputs[PEOPLE_KEY] ?? 120);
+      peopleRow.appendChild(peopleLabel);
+      peopleRow.appendChild(peopleInput);
+      resourceInputsContainer.appendChild(peopleRow);
+      resourceInputByKey[PEOPLE_KEY] = peopleInput;
+
+      const seasonRow = document.createElement("div");
+      seasonRow.className = "resource-row";
+      const seasonLabel = document.createElement("span");
+      seasonLabel.textContent = "Season";
+      const seasonSelect = document.createElement("select");
+      const dryOption = document.createElement("option");
+      dryOption.value = "dry";
+      dryOption.textContent = "Dry (May-Oct)";
+      const wetOption = document.createElement("option");
+      wetOption.value = "wet";
+      wetOption.textContent = "Wet (Nov-Apr)";
+      seasonSelect.appendChild(dryOption);
+      seasonSelect.appendChild(wetOption);
+      seasonSelect.value = inputs[SEASON_KEY] === "wet" ? "wet" : "dry";
+      seasonSelect.addEventListener("change", () => {
+        renderWildlifeOverlay();
+      });
+      seasonRow.appendChild(seasonLabel);
+      seasonRow.appendChild(seasonSelect);
+      resourceInputsContainer.appendChild(seasonRow);
+      resourceInputByKey[SEASON_KEY] = seasonSelect;
+
+      const simModeRow = document.createElement("div");
+      simModeRow.className = "resource-row";
+      const simModeLabel = document.createElement("span");
+      simModeLabel.textContent = "Simulation mode";
+      const simModeSelect = document.createElement("select");
+      const simWildlifeOption = document.createElement("option");
+      simWildlifeOption.value = "wildlife";
+      simWildlifeOption.textContent = "Other Wildlife (No Rhino)";
+      const simRhinoOption = document.createElement("option");
+      simRhinoOption.value = "rhino";
+      simRhinoOption.textContent = "Rhino vs Hunters";
+      simModeSelect.appendChild(simWildlifeOption);
+      simModeSelect.appendChild(simRhinoOption);
+      simModeSelect.value = inputs[SIM_MODE_KEY] === "rhino" ? "rhino" : "wildlife";
+      simModeRow.appendChild(simModeLabel);
+      simModeRow.appendChild(simModeSelect);
+      resourceInputsContainer.appendChild(simModeRow);
+      resourceInputByKey[SIM_MODE_KEY] = simModeSelect;
+
+      const rhinoRow = document.createElement("div");
+      rhinoRow.className = "resource-row";
+      const rhinoLabel = document.createElement("span");
+      rhinoLabel.textContent = "Start rhinos";
+      const rhinoInput = document.createElement("input");
+      rhinoInput.type = "number";
+      rhinoInput.min = "1";
+      rhinoInput.max = "1200";
+      rhinoInput.step = "1";
+      rhinoInput.value = String(inputs[START_RHINOS_KEY] ?? 200);
+      rhinoRow.appendChild(rhinoLabel);
+      rhinoRow.appendChild(rhinoInput);
+      resourceInputsContainer.appendChild(rhinoRow);
+      resourceInputByKey[START_RHINOS_KEY] = rhinoInput;
+
+      const yearsRow = document.createElement("div");
+      yearsRow.className = "resource-row";
+      const yearsLabel = document.createElement("span");
+      yearsLabel.textContent = "Sim years";
+      const yearsInput = document.createElement("input");
+      yearsInput.type = "number";
+      yearsInput.min = "1";
+      yearsInput.max = "30";
+      yearsInput.step = "1";
+      yearsInput.value = String(inputs[SIM_YEARS_KEY] ?? 5);
+      yearsRow.appendChild(yearsLabel);
+      yearsRow.appendChild(yearsInput);
+      resourceInputsContainer.appendChild(yearsRow);
+      resourceInputByKey[SIM_YEARS_KEY] = yearsInput;
+
+      const huntersDryRow = document.createElement("div");
+      huntersDryRow.className = "resource-row";
+      const huntersDryLabel = document.createElement("span");
+      huntersDryLabel.textContent = "Hunters/day (dry)";
+      const huntersDryInput = document.createElement("input");
+      huntersDryInput.type = "number";
+      huntersDryInput.min = "0";
+      huntersDryInput.max = "40";
+      huntersDryInput.step = "1";
+      huntersDryInput.value = String(inputs[HUNTERS_DRY_KEY] ?? 6);
+      huntersDryRow.appendChild(huntersDryLabel);
+      huntersDryRow.appendChild(huntersDryInput);
+      resourceInputsContainer.appendChild(huntersDryRow);
+      resourceInputByKey[HUNTERS_DRY_KEY] = huntersDryInput;
+
+      const huntersWetRow = document.createElement("div");
+      huntersWetRow.className = "resource-row";
+      const huntersWetLabel = document.createElement("span");
+      huntersWetLabel.textContent = "Hunters/day (wet)";
+      const huntersWetInput = document.createElement("input");
+      huntersWetInput.type = "number";
+      huntersWetInput.min = "0";
+      huntersWetInput.max = "40";
+      huntersWetInput.step = "1";
+      huntersWetInput.value = String(inputs[HUNTERS_WET_KEY] ?? 4);
+      huntersWetRow.appendChild(huntersWetLabel);
+      huntersWetRow.appendChild(huntersWetInput);
+      resourceInputsContainer.appendChild(huntersWetRow);
+      resourceInputByKey[HUNTERS_WET_KEY] = huntersWetInput;
+    };
+
+    const updateCellTitles = () => {
+      const allocationsByCell = new Map();
+      if (Array.isArray(window.ALLOCATIONS_DATA)) {
+        window.ALLOCATIONS_DATA.forEach((entry) => {
+          allocationsByCell.set(toCellKey(entry.row, entry.col), entry.allocations || {});
+        });
+      }
+
+      const cells = heatLayer.querySelectorAll(".heat-cell");
+      cells.forEach((cell) => {
+        const row = Number(cell.dataset.row);
+        const col = Number(cell.dataset.col);
+        const weight = Number(cell.dataset.weight);
+        const urgency = cell.dataset.urgency || "Non urgent";
+        const holistic = Number(cell.dataset.holisticProtection || 0);
+        const allocations = allocationsByCell.get(toCellKey(row, col)) || {};
+        const allocText = Object.entries(allocations)
+          .filter(([, value]) => Number(value) > 0)
+          .map(([resource, value]) => `${resource}: ${value}`)
+          .join(", ");
+        const suffix = allocText ? ` | ${allocText}` : "";
+        cell.title = `Cell ${((row - 1) * 20) + col} | Weight: ${weight.toFixed(2)} | Holistic: ${holistic.toFixed(3)} | ${urgency}${suffix}`;
+      });
+    };
+
+    const evenPrioritySplit = (total, entries, priorityFn) => {
+      const safeTotal = Math.max(0, Math.floor(total));
+      if (!entries.length || safeTotal === 0) return new Array(entries.length).fill(0);
+
+      const baseAmount = Math.floor(safeTotal / entries.length);
+      const split = new Array(entries.length).fill(baseAmount);
+      let remaining = safeTotal - (baseAmount * entries.length);
+
+      if (remaining > 0) {
+        const ranked = entries
+          .map((entry, index) => ({
+            index,
+            priority: Number(priorityFn(entry, index)) || 0
+          }))
+          .sort((a, b) => b.priority - a.priority);
+
+        for (let i = 0; i < remaining; i += 1) {
+          split[ranked[i % ranked.length].index] += 1;
+        }
+      }
+
+      return split;
+    };
+
+    const optimizeCountsFromBudget = (budget, seasonConfig) => {
+      const safeBudget = Math.max(0, Math.floor(budget));
+      const counts = {};
+      RESOURCE_CATALOG.forEach((resource) => {
+        counts[resource.key] = Math.max(0, Math.floor(resource.existing || 0));
+      });
+
+      let remaining = safeBudget;
+      let spent = 0;
+      let guard = 0;
+
+      while (guard < 20000) {
+        guard += 1;
+        let best = null;
+        RESOURCE_CATALOG.forEach((resource) => {
+          if (!Number.isFinite(resource.unitCost) || resource.unitCost <= 0) return;
+          if (resource.unitCost > remaining) return;
+
+          const seasonalMultiplier = seasonConfig.resourcePriorityMultiplier?.[resource.key] ?? 1;
+          const ownedAboveExisting = Math.max(0, counts[resource.key] - (resource.existing || 0));
+          const marginalValue = (resource.priority * seasonalMultiplier) / (1 + (0.22 * ownedAboveExisting));
+          const valuePerDollar = marginalValue / resource.unitCost;
+
+          if (!best || valuePerDollar > best.valuePerDollar) {
+            best = { key: resource.key, cost: resource.unitCost, valuePerDollar };
+          }
+        });
+
+        if (!best) break;
+        counts[best.key] += 1;
+        remaining -= best.cost;
+        spent += best.cost;
+      }
+
+      return { counts, spent, remaining };
+    };
+
+    const nearestRoadDistance = (x, y) => {
+      let bestDistanceSq = Number.POSITIVE_INFINITY;
+      majorRoadCoordinates.forEach(([rx, ry]) => {
+        const dx = x - rx;
+        const dy = y - ry;
+        const distanceSq = dx * dx + dy * dy;
+        if (distanceSq < bestDistanceSq) bestDistanceSq = distanceSq;
+      });
+      return Math.sqrt(bestDistanceSq);
+    };
+
+    const nearestWaterholeDistance = (x, y) => {
+      let bestDistanceSq = Number.POSITIVE_INFINITY;
+      coordinates.forEach(([wx, wy]) => {
+        const dx = x - wx;
+        const dy = y - wy;
+        const distanceSq = dx * dx + dy * dy;
+        if (distanceSq < bestDistanceSq) bestDistanceSq = distanceSq;
+      });
+      return Math.sqrt(bestDistanceSq);
+    };
+
+    const nearestBorderDistance = (x, y) => {
+      let bestDistanceSq = Number.POSITIVE_INFINITY;
+      mapBorderCoordinates.forEach(([bx, by]) => {
+        const dx = x - bx;
+        const dy = y - by;
+        const distanceSq = dx * dx + dy * dy;
+        if (distanceSq < bestDistanceSq) bestDistanceSq = distanceSq;
+      });
+      return Math.sqrt(bestDistanceSq);
+    };
+
+    const cellPriorityFromWeights = (signal, weights) =>
+      (weights.water * signal.waterScore) +
+      (weights.road * signal.roadScore) +
+      (weights.border * signal.borderScore) +
+      (weights.weight * signal.weightScore);
+
+    const cellPriorityByProfile = (profile, signal, seasonConfig) => {
+      const weights = seasonConfig.profilePriority?.[profile] || seasonConfig.profilePriority.default;
+      return cellPriorityFromWeights(signal, weights);
+    };
+
+    const applyAutoAllocations = () => {
+      if (!heatCellMeta.length) return;
+
+      const rawBudget = Number(resourceInputByKey[BUDGET_KEY]?.value ?? 0);
+      const budget = Number.isFinite(rawBudget) ? Math.max(0, Math.floor(rawBudget)) : 0;
+      if (resourceInputByKey[BUDGET_KEY]) resourceInputByKey[BUDGET_KEY].value = String(budget);
+      const rawPeople = Number(resourceInputByKey[PEOPLE_KEY]?.value ?? 0);
+      const people = Number.isFinite(rawPeople) ? Math.max(0, Math.floor(rawPeople)) : 0;
+      if (resourceInputByKey[PEOPLE_KEY]) resourceInputByKey[PEOPLE_KEY].value = String(people);
+      const season = resourceInputByKey[SEASON_KEY]?.value === "wet" ? "wet" : "dry";
+      const seasonConfig = SEASON_CONFIG[season];
+
+      const targetCells = heatCellMeta.slice();
+      const eligibleCells = targetCells.filter((cell) =>
+        !activeSaltBasinPolygon.length || !pointInPolygon([cell.centerX, cell.centerY], activeSaltBasinPolygon)
+      );
+      const allocationsByKey = new Map();
+      targetCells.forEach((cell) => {
+        allocationsByKey.set(toCellKey(cell.row, cell.col), makeEmptyAllocations());
+      });
+      if (!eligibleCells.length) return;
+
+      const weights = eligibleCells.map((cell) => cell.weight);
+      const minWeight = Math.min(...weights);
+      const maxWeight = Math.max(...weights);
+      const weightSpan = Math.max(1e-9, maxWeight - minWeight);
+
+      const roadDistances = eligibleCells.map((cell) => nearestRoadDistance(cell.centerX, cell.centerY));
+      const waterDistances = eligibleCells.map((cell) => nearestWaterholeDistance(cell.centerX, cell.centerY));
+      const borderDistances = eligibleCells.map((cell) => nearestBorderDistance(cell.centerX, cell.centerY));
+      const maxRoadDistance = Math.max(...roadDistances, 1e-9);
+      const maxWaterDistance = Math.max(...waterDistances, 1e-9);
+      const maxBorderDistance = Math.max(...borderDistances, 1e-9);
+
+      const cellSignals = eligibleCells.map((cell, idx) => {
+        const roadScore = 1 - (roadDistances[idx] / maxRoadDistance);
+        const waterScore = 1 - (waterDistances[idx] / maxWaterDistance);
+        const borderScore = 1 - (borderDistances[idx] / maxBorderDistance);
+        const weightScore = (cell.weight - minWeight) / weightSpan;
+        return { roadScore, waterScore, weightScore, borderScore };
+      });
+
+      const plan = optimizeCountsFromBudget(budget, seasonConfig);
+
+      const vehiclePeople = Math.round(people * seasonConfig.patrolShare.vehicle);
+      const horsePeople = Math.round(people * seasonConfig.patrolShare.horse);
+      const footPeople = Math.max(0, people - vehiclePeople - horsePeople);
+
+      const footSplit = evenPrioritySplit(
+        footPeople,
+        eligibleCells,
+        (_, idx) => cellPriorityFromWeights(cellSignals[idx], seasonConfig.patrolPriority.foot)
+      );
+      const horseSplit = evenPrioritySplit(
+        horsePeople,
+        eligibleCells,
+        (_, idx) => cellPriorityFromWeights(cellSignals[idx], seasonConfig.patrolPriority.horse)
+      );
+      const vehicleSplit = evenPrioritySplit(
+        vehiclePeople,
+        eligibleCells,
+        (_, idx) => cellPriorityFromWeights(cellSignals[idx], seasonConfig.patrolPriority.vehicle)
+      );
+
+      eligibleCells.forEach((cell, idx) => {
+        const key = toCellKey(cell.row, cell.col);
+        allocationsByKey.get(key)["Foot patrol"] = footSplit[idx];
+        allocationsByKey.get(key)["Horse patrol"] = horseSplit[idx];
+        allocationsByKey.get(key)["Vehicle patrol"] = vehicleSplit[idx];
+      });
+
+      RESOURCE_CATALOG.forEach((resource) => {
+        const count = plan.counts[resource.key] || 0;
+        if (count <= 0) return;
+        const split = evenPrioritySplit(count, eligibleCells, (_, idx) => cellPriorityByProfile(resource.profile, cellSignals[idx], seasonConfig));
+        eligibleCells.forEach((cell, idx) => {
+          const key = toCellKey(cell.row, cell.col);
+          allocationsByKey.get(key)[resource.key] = split[idx];
+        });
+      });
+
+      window.ALLOCATIONS_DATA = targetCells.map((cell) => ({
+        row: cell.row,
+        col: cell.col,
+        allocations: allocationsByKey.get(toCellKey(cell.row, cell.col))
+      }));
+
+      updateCellTitles();
+      if (resourceStatus) {
+        const summary = RESOURCE_CATALOG
+          .map((resource) => `${resource.key}: ${plan.counts[resource.key] || 0}`)
+          .join(" | ");
+        resourceStatus.textContent = `${seasonConfig.label} | Budget $${budget.toLocaleString()} | spent $${plan.spent.toLocaleString()} | remaining $${plan.remaining.toLocaleString()} | People ${people} (foot ${footPeople}, horse ${horsePeople}, vehicle ${vehiclePeople}) | ${summary}`;
+      }
+      renderWildlifeOverlay();
+      return { seasonConfig, budget, plan, people, footPeople, horsePeople, vehiclePeople };
+    };
+
+    const applyEvenControlAllocations = () => {
+      if (!heatCellMeta.length) return null;
+
+      const rawBudget = Number(resourceInputByKey[BUDGET_KEY]?.value ?? 0);
+      const budget = Number.isFinite(rawBudget) ? Math.max(0, Math.floor(rawBudget)) : 0;
+      if (resourceInputByKey[BUDGET_KEY]) resourceInputByKey[BUDGET_KEY].value = String(budget);
+      const rawPeople = Number(resourceInputByKey[PEOPLE_KEY]?.value ?? 0);
+      const people = Number.isFinite(rawPeople) ? Math.max(0, Math.floor(rawPeople)) : 0;
+      if (resourceInputByKey[PEOPLE_KEY]) resourceInputByKey[PEOPLE_KEY].value = String(people);
+      const season = resourceInputByKey[SEASON_KEY]?.value === "wet" ? "wet" : "dry";
+      const seasonConfig = SEASON_CONFIG[season];
+
+      const targetCells = heatCellMeta.slice();
+      const eligibleCells = targetCells.filter((cell) =>
+        !activeSaltBasinPolygon.length || !pointInPolygon([cell.centerX, cell.centerY], activeSaltBasinPolygon)
+      );
+      const allocationsByKey = new Map();
+      targetCells.forEach((cell) => {
+        allocationsByKey.set(toCellKey(cell.row, cell.col), makeEmptyAllocations());
+      });
+      if (!eligibleCells.length) return null;
+
+      const plan = optimizeCountsFromBudget(budget, seasonConfig);
+      const vehiclePeople = Math.round(people * seasonConfig.patrolShare.vehicle);
+      const horsePeople = Math.round(people * seasonConfig.patrolShare.horse);
+      const footPeople = Math.max(0, people - vehiclePeople - horsePeople);
+
+      const footSplit = evenPrioritySplit(footPeople, eligibleCells, () => 0);
+      const horseSplit = evenPrioritySplit(horsePeople, eligibleCells, () => 0);
+      const vehicleSplit = evenPrioritySplit(vehiclePeople, eligibleCells, () => 0);
+
+      eligibleCells.forEach((cell, idx) => {
+        const key = toCellKey(cell.row, cell.col);
+        allocationsByKey.get(key)["Foot patrol"] = footSplit[idx];
+        allocationsByKey.get(key)["Horse patrol"] = horseSplit[idx];
+        allocationsByKey.get(key)["Vehicle patrol"] = vehicleSplit[idx];
+      });
+
+      RESOURCE_CATALOG.forEach((resource) => {
+        const count = plan.counts[resource.key] || 0;
+        if (count <= 0) return;
+        const split = evenPrioritySplit(count, eligibleCells, () => 0);
+        eligibleCells.forEach((cell, idx) => {
+          const key = toCellKey(cell.row, cell.col);
+          allocationsByKey.get(key)[resource.key] = split[idx];
+        });
+      });
+
+      window.ALLOCATIONS_DATA = targetCells.map((cell) => ({
+        row: cell.row,
+        col: cell.col,
+        allocations: allocationsByKey.get(toCellKey(cell.row, cell.col))
+      }));
+
+      updateCellTitles();
+      renderWildlifeOverlay();
+      return { seasonConfig, budget, plan, people, footPeople, horsePeople, vehiclePeople };
+    };
+
+    const seasonForDay = (dayIndex) => {
+      const day = dayIndex + 1;
+      // Jan-Apr wet, May-Oct dry, Nov-Dec wet
+      if (day >= 121 && day <= 304) return "dry";
+      return "wet";
+    };
+
+    const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+
+    const randomInCell = (row, col) => {
+      const bounds = getCellBounds(row, col);
+      for (let attempt = 0; attempt < 30; attempt += 1) {
+        const x = bounds.left + (Math.random() * (bounds.right - bounds.left));
+        const y = bounds.bottom + (Math.random() * (bounds.top - bounds.bottom));
+        if (pointInPolygon([x, y], zonePolygon)) return { x, y };
+      }
+      const center = getCellCenter(row, col);
+      if (pointInPolygon([center.x, center.y], zonePolygon)) {
+        return { x: center.x, y: center.y };
+      }
+      const firstValidCell = heatCellMeta.find((cell) => pointInPolygon([cell.centerX, cell.centerY], zonePolygon));
+      if (firstValidCell) {
+        return { x: firstValidCell.centerX, y: firstValidCell.centerY };
+      }
+      return { x: clamp(center.x, xMin + 0.02, xMax - 0.02), y: clamp(center.y, yMin + 0.02, yMax - 0.02) };
+    };
+
+    const isRhinoHabitatPoint = (x, y) => {
+      if (!pointInPolygon([x, y], zonePolygon)) return false;
+      if (activeSaltBasinPolygon.length && pointInPolygon([x, y], activeSaltBasinPolygon)) return false;
+      return true;
+    };
+
+    const randomInRhinoHabitat = (row, col) => {
+      const bounds = getCellBounds(row, col);
+      for (let attempt = 0; attempt < 70; attempt += 1) {
+        const x = bounds.left + (Math.random() * (bounds.right - bounds.left));
+        const y = bounds.bottom + (Math.random() * (bounds.top - bounds.bottom));
+        if (isRhinoHabitatPoint(x, y)) return { x, y };
+      }
+
+      const center = getCellCenter(row, col);
+      if (isRhinoHabitatPoint(center.x, center.y)) return { x: center.x, y: center.y };
+
+      for (let i = 0; i < heatCellMeta.length; i += 1) {
+        const candidateCell = heatCellMeta[Math.floor(Math.random() * heatCellMeta.length)];
+        const candidate = randomInCell(candidateCell.row, candidateCell.col);
+        if (isRhinoHabitatPoint(candidate.x, candidate.y)) return candidate;
+      }
+
+      return { x: center.x, y: center.y };
+    };
+
+    const jitterPoint = (point, radius = 0.12) => {
+      const angle = Math.random() * Math.PI * 2;
+      const r = Math.random() * radius;
+      return {
+        x: point[0] + (Math.cos(angle) * r),
+        y: point[1] + (Math.sin(angle) * r)
+      };
+    };
+
+    const averageRange = (range) => (range[0] + range[1]) / 2;
+
+    const zoneScores = (x, y) => {
+      const west = clamp((-x - 0.3) / 7.2, 0, 1);
+      const east = clamp((x - 1.8) / 7.8, 0, 1);
+      const north = clamp((y + 0.2) / 3.8, 0, 1);
+      const south = clamp((-y + 0.5) / 3.8, 0, 1);
+      const northWest = west * north;
+      const northEast = east * north;
+      const centralWoodland = Math.exp(-(((x - 0.3) * (x - 0.3)) / 12 + ((y - 0.5) * (y - 0.5)) / 2.8));
+      const westernDolomite = west * clamp((y + 0.5) / 4.3, 0, 1);
+      return { west, east, north, south, northWest, northEast, centralWoodland, westernDolomite };
+    };
+
+    const nearestCampDistance = (x, y) => {
+      let nearest = Number.POSITIVE_INFINITY;
+      for (let i = 0; i < CAMP_POINTS.length; i += 1) {
+        const dx = x - CAMP_POINTS[i].x;
+        const dy = y - CAMP_POINTS[i].y;
+        const d = Math.sqrt((dx * dx) + (dy * dy));
+        if (d < nearest) nearest = d;
+      }
+      return nearest;
+    };
+
+    const wildlifeHabitatScore = (groupId, x, y, season) => {
+      const waterDist = nearestWaterholeDistance(x, y);
+      const roadDist = nearestRoadDistance(x, y);
+      const borderDist = nearestBorderDistance(x, y);
+      const campDist = nearestCampDistance(x, y);
+      const z = zoneScores(x, y);
+      const waterNear = clamp(1 - (waterDist / 3.2), 0, 1);
+      const waterModerate = Math.exp(-Math.pow((waterDist - 1.35) / 1.1, 2));
+      const roadFar = clamp(roadDist / 4.1, 0, 1);
+      const borderFar = clamp(borderDist / 3.2, 0, 1);
+      const campNear = clamp(1 - (campDist / 2.5), 0, 1);
+
+      if (groupId === "megaherbivores") {
+        if (season === "dry") {
+          return clamp((0.48 * waterModerate) + (0.34 * z.westernDolomite) + (0.18 * roadFar), 0, 1);
+        }
+        return clamp((0.45 * z.centralWoodland) + (0.38 * z.northEast) + (0.17 * roadFar), 0, 1);
+      }
+
+      if (groupId === "predators") {
+        if (season === "dry") {
+          return clamp((0.42 * waterNear) + (0.28 * z.south) + (0.15 * z.centralWoodland) + (0.15 * roadFar), 0, 1);
+        }
+        return clamp((0.62 * z.northWest) + (0.2 * waterModerate) + (0.18 * borderFar), 0, 1);
+      }
+
+      if (groupId === "plains") {
+        if (season === "dry") {
+          return clamp((0.46 * waterNear) + (0.3 * z.south) + (0.24 * z.centralWoodland), 0, 1);
+        }
+        return clamp((0.7 * z.northWest) + (0.18 * z.north) + (0.12 * borderFar), 0, 1);
+      }
+
+      if (groupId === "specialized") {
+        return clamp((0.52 * z.westernDolomite) + (0.34 * z.centralWoodland) + (0.14 * roadFar), 0, 1);
+      }
+
+      if (groupId === "birds") {
+        if (season === "dry") {
+          return clamp((0.46 * waterNear) + (0.36 * campNear) + (0.18 * z.centralWoodland), 0, 1);
+        }
+        return clamp(0.55 + (0.18 * waterNear) + (0.12 * z.north) + (0.15 * borderFar), 0, 1);
+      }
+
+      return 0.2;
+    };
+
+    const buildCellWeightScoreMap = () => {
+      const weightByCell = new Map();
+      if (!heatCellMeta.length) return weightByCell;
+
+      const minWeight = Math.min(...heatCellMeta.map((c) => c.weight));
+      const maxWeight = Math.max(...heatCellMeta.map((c) => c.weight));
+      const span = Math.max(1e-9, maxWeight - minWeight);
+      heatCellMeta.forEach((cell) => {
+        const normalized = (cell.weight - minWeight) / span;
+        weightByCell.set(toCellKey(cell.row, cell.col), normalized);
+      });
+      return weightByCell;
+    };
+
+    const THREAT_DATA = [
+      { name: 'Poaching', damage: 10, occurrence: 0.05 },
+      { name: 'Human-Wildlife Conflict', damage: 8, occurrence: 0.15 },
+      { name: 'Unauthorized Entry', damage: 6, occurrence: 0.20 },
+      { name: 'Illegal Wildlife Trade', damage: 9, occurrence: 0.08 },
+      { name: 'Animal Disturbance', damage: 5, occurrence: 0.30 },
+      { name: 'Habitat Destruction', damage: 8, occurrence: 0.10 },
+      { name: 'Pollution', damage: 7, occurrence: 0.12 },
+      { name: 'Tourism Disturbance', damage: 4, occurrence: 0.25 },
+      { name: 'Road Mortality', damage: 6, occurrence: 0.18 },
+      { name: 'Resource Theft', damage: 5, occurrence: 0.15 },
+      { name: 'Human-Caused Fires', damage: 9, occurrence: 0.10 },
+      { name: 'Wildfires', damage: 9, occurrence: 0.08 },
+      { name: 'Drought', damage: 8, occurrence: 0.06 },
+      { name: 'Disease', damage: 7, occurrence: 0.12 },
+      { name: 'Flood', damage: 7, occurrence: 0.10 },
+      { name: 'Landslide', damage: 6, occurrence: 0.05 },
+      { name: 'Extreme Weather', damage: 7, occurrence: 0.15 },
+      { name: 'Tsunami / Volcano', damage: 10, occurrence: 0.02 }
+    ];
+
+    const LAMBDA = 0.15;
+
+    const RESOURCE_EFFECTIVENESS = {
+      'foot patrols': 1.0,
+      'Foot patrol': 1.0,
+      'Horse patrol': 1.1,
+      'Vehicle Patrols': 1.2,
+      'Vehicle patrol': 1.2,
+      'Drones': 1.3,
+      'Satellite Monitoring': 1.5,
+      'Camera Traps': 1.1,
+      'Acoustic Sensors': 1.0,
+      'GPS Tracking collars': 1.3,
+      'Fire management': 1.0
+    };
+
+    const RESOURCE_COST = {
+      'foot patrols': 100,
+      'Foot patrol': 100,
+      'Horse patrol': 150,
+      'Vehicle Patrols': 500,
+      'Vehicle patrol': 500,
+      'Drones': 2000,
+      'Satellite Monitoring': 10000,
+      'Camera Traps': 300,
+      'Acoustic Sensors': 250,
+      'GPS Tracking collars': 800,
+      'Fire management': 400
+    };
+
+    const computeThreatIntensity = () => {
+      const validThreats = THREAT_DATA.filter((t) => t.occurrence > 0 && Number.isFinite(t.damage));
+      if (!validThreats.length) return 1;
+      const avg = validThreats.reduce((sum, t) => sum + (t.damage / t.occurrence), 0) / validThreats.length;
+      return avg;
+    };
+
+    const THREAT_INTENSITY = computeThreatIntensity();
+
+    const getResourceEffectivenessRatio = (resourceName) => {
+      const effect = RESOURCE_EFFECTIVENESS[resourceName] || 0.8;
+      const cost = RESOURCE_COST[resourceName] || 100;
+      return effect / Math.max(1, cost);
+    };
+
+    const computeCellProtectionIndex = (row, col, cellWeight) => {
+      const center = getCellCenter(row, col);
+      const W = nearestWaterholeDistance(center.x, center.y); // Wi
+      const R = nearestRoadDistance(center.x, center.y); // Ri
+      const B = nearestBorderDistance(center.x, center.y); // Bi
+      const S = Number(cellWeight || 0);
+
+      const accessComponent = 1 + (1 / (W + 1)) + (1 / (R + 1)) + (1 / (B + 1));
+
+      const allocationEntry = (window.ALLOCATIONS_DATA || []).find(
+        (entry) => Number(entry.row) === Number(row) && Number(entry.col) === Number(col)
+      );
+      const allocations = allocationEntry?.allocations || {};
+
+      const resourceScore = Object.entries(allocations).reduce((sum, [resource, amount]) => {
+        const units = Number(amount) || 0;
+        if (units <= 0) return sum;
+        return sum + (units * getResourceEffectivenessRatio(resource));
+      }, 0);
+
+      const resourceComponent = 1 + resourceScore;
+
+      const score = THREAT_INTENSITY * S * Math.exp(-LAMBDA * W) * accessComponent * resourceComponent;
+      return score;
+    };
+
+    const computeHolisticProtectionByCell = () => {
+      const indexByKey = new Map();
+      let maxRaw = 0;
+      let totalRaw = 0;
+
+      heatCellMeta.forEach((cell) => {
+        const raw = computeCellProtectionIndex(cell.row, cell.col, cell.weight);
+        maxRaw = Math.max(maxRaw, raw);
+        totalRaw += raw;
+        indexByKey.set(toCellKey(cell.row, cell.col), raw);
+      });
+
+      const regionRaw = Math.max(totalRaw - THREAT_INTENSITY, 0);
+      window.HOLISTIC_REGION_PROTECTION = regionRaw;
+
+      const normalizedByKey = new Map();
+      const maxNorm = Math.max(maxRaw, 1e-9);
+
+      indexByKey.forEach((raw, key) => {
+        normalizedByKey.set(key, clamp(raw / maxNorm, 0, 1));
+      });
+
+      const cells = heatLayer.querySelectorAll('.heat-cell');
+      cells.forEach((cell) => {
+        const key = toCellKey(cell.dataset.row, cell.dataset.col);
+        const normalized = normalizedByKey.get(key) ?? 0;
+        cell.dataset.holisticProtection = normalized.toFixed(3);
+        const label = cell.querySelector('.holistic-cell-label');
+        if (label) {
+          label.textContent = normalized.toFixed(2);
+        }
+      });
+
+      return normalizedByKey;
+    };
+
+    const updateHolisticProtectionUI = () => {
+      const normalizedMap = computeHolisticProtectionByCell();
+      const vals = Array.from(normalizedMap.values());
+      const avg = vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length) : 0;
+      const max = vals.length ? Math.max(...vals) : 0;
+      const total = Number(window.HOLISTIC_REGION_PROTECTION || 0);
+
+      const holisticIndexStatus = document.getElementById('holistic-index-status');
+      if (holisticIndexStatus) {
+        holisticIndexStatus.textContent = `Holistic protection index: region=${total.toFixed(3)} max=${max.toFixed(3)} avg=${avg.toFixed(3)}`;
+      }
+      const holisticIndexBottom = document.getElementById('holistic-index-bottom');
+      if (holisticIndexBottom) {
+        holisticIndexBottom.textContent = `Holistic protection index: region=${total.toFixed(3)} max=${max.toFixed(3)} avg=${avg.toFixed(3)}`;
+      }
+
+      // sync titles when values update
+      updateCellTitles();
+    };
+
+    const getCellStrengthAtPoint = (x, y, protectionByCell, maxProtectionScore, weightByCell) => {
+      const { row, col } = toCellPosition(x, y);
+      const key = toCellKey(row, col);
+      const protectionRaw = protectionByCell?.get(key) || 0;
+      const protectionNorm = clamp(protectionRaw / Math.max(1e-9, maxProtectionScore), 0, 1);
+      const weightNorm = clamp(weightByCell?.get(key) ?? 0, 0, 1);
+      return { protectionNorm, weightNorm };
+    };
+
+    const wildlifeDotSampleCount = (group, season) => {
+      const countRange = season === "dry" ? group.baseDry : group.baseWet;
+      const avgCount = averageRange(countRange);
+      const logCount = Math.log10(Math.max(1, avgCount));
+      const baseDots = 36 + ((logCount - 2.7) * 56);
+      const importanceBoost = group.importance * 85;
+      return clamp(Math.round(baseDots + importanceBoost), 28, 420);
+    };
+
+    const formatRange = (range) =>
+      `${Math.round(range[0]).toLocaleString()}-${Math.round(range[1]).toLocaleString()}`;
+
+    const buildWildlifeDotsForGroup = (group, season) => {
+      const dotCount = wildlifeDotSampleCount(group, season);
+      const dots = [];
+      for (let i = 0; i < dotCount; i += 1) {
+        let best = null;
+        let bestScore = -1;
+        for (let attempt = 0; attempt < 160; attempt += 1) {
+          const cell = heatCellMeta[Math.floor(Math.random() * heatCellMeta.length)];
+          const candidate = randomInCell(cell.row, cell.col);
+          const score = wildlifeHabitatScore(group.id, candidate.x, candidate.y, season) + (Math.random() * 0.06);
+          if (score > bestScore) {
+            bestScore = score;
+            best = candidate;
+          }
+          if (score > 0.88 && Math.random() < score) break;
+        }
+        if (best) dots.push(best);
+      }
+      return dots;
+    };
+
+    const buildWildlifeToggles = () => {
+      wildlifeTogglesContainer.innerHTML = "";
+      WILDLIFE_GROUPS.forEach((group) => {
+        const row = document.createElement("label");
+        row.className = "wildlife-row";
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = true;
+        checkbox.addEventListener("change", renderWildlifeOverlay);
+        wildlifeToggleById[group.id] = checkbox;
+
+        const swatch = document.createElement("span");
+        swatch.className = "wildlife-swatch";
+        swatch.style.backgroundColor = group.color;
+
+        const text = document.createElement("span");
+        const dryText = formatRange(group.baseDry);
+        const wetText = formatRange(group.baseWet);
+        text.textContent = `${group.shortLabel} | idx ${group.importance.toFixed(2)} | dry ${dryText} | wet ${wetText}`;
+
+        row.appendChild(checkbox);
+        row.appendChild(swatch);
+        row.appendChild(text);
+        wildlifeTogglesContainer.appendChild(row);
+      });
+    };
+
+    const renderWildlifeOverlay = () => {
+      wildlifeLayer.innerHTML = "";
+      if (!heatCellMeta.length) return;
+      if (!toggleWildlife.checked) return;
+
+      const season = resourceInputByKey[SEASON_KEY]?.value === "wet" ? "wet" : "dry";
+      WILDLIFE_GROUPS.forEach((group) => {
+        if (!wildlifeToggleById[group.id]?.checked) return;
+        const dots = buildWildlifeDotsForGroup(group, season);
+        const size = 3.6 + (group.importance * 3.2);
+        dots.forEach((dotPoint) => {
+          const [leftPercent, topPercent] = toScreenPercent(dotPoint.x, dotPoint.y);
+          const dot = document.createElement("div");
+          dot.className = "wildlife-dot";
+          dot.style.left = `${leftPercent}%`;
+          dot.style.top = `${topPercent}%`;
+          dot.style.width = `${size.toFixed(2)}px`;
+          dot.style.height = `${size.toFixed(2)}px`;
+          dot.style.backgroundColor = group.color;
+          dot.title = `${group.label} (${season})`;
+          wildlifeLayer.appendChild(dot);
+        });
+      });
+    };
+
+    const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+    const rhinoHabitatScore = (x, y, season, protectionByCell, maxProtectionScore, weightByCell) => {
+      const waterDist = nearestWaterholeDistance(x, y);
+      const roadDist = nearestRoadDistance(x, y);
+
+      // Stronger pull toward waterholes, especially in dry season.
+      const waterTarget = season === "dry" ? 1.05 : 1.45;
+      const waterSpread = season === "dry" ? 0.85 : 1.05;
+      const waterPreference = Math.exp(-Math.pow((waterDist - waterTarget) / waterSpread, 2));
+
+      // Rhinos avoid roads (higher score when farther from roads).
+      const roadAvoidance = Math.pow(clamp(roadDist / 3.7, 0, 1), 0.9);
+      const strength = getCellStrengthAtPoint(x, y, protectionByCell, maxProtectionScore, weightByCell);
+      // Put more emphasis on weighted grid value than protection.
+      const weightedPriority = (0.8 * strength.weightNorm) + (0.2 * strength.protectionNorm);
+
+      return clamp(
+        (0.52 * waterPreference) +
+        (0.18 * roadAvoidance) +
+        (0.30 * weightedPriority),
+        0.02,
+        0.98
+      );
+    };
+
+    const buildRhinoPopulation = (count, season, protectionByCell, maxProtectionScore, weightByCell) => {
+      const rhinos = [];
+      const safeCount = clamp(Math.floor(count), 1, 1200);
+      let spacing = clamp(0.5 - (safeCount * 0.0012), 0.18, 0.44);
+
+      for (let i = 0; i < safeCount; i += 1) {
+        let bestCandidate = null;
+        let bestScore = -1;
+        for (let attempt = 0; attempt < 360; attempt += 1) {
+          const cell = heatCellMeta[Math.floor(Math.random() * heatCellMeta.length)];
+          const candidate = randomInRhinoHabitat(cell.row, cell.col);
+          if (!isRhinoHabitatPoint(candidate.x, candidate.y)) continue;
+          const habitat = rhinoHabitatScore(candidate.x, candidate.y, season, protectionByCell, maxProtectionScore, weightByCell);
+          const nearestRhinoDist = rhinos.length
+            ? Math.min(...rhinos.map((r) => distance(r, candidate)))
+            : spacing;
+          if (nearestRhinoDist < spacing) continue;
+
+          const spreadBoost = clamp((nearestRhinoDist - spacing) / 1.4, 0, 0.35);
+          const randomizedScore = habitat + spreadBoost + (Math.random() * 0.06);
+          if (randomizedScore > bestScore) {
+            bestScore = randomizedScore;
+            bestCandidate = candidate;
+          }
+          if (randomizedScore > 0.84 && Math.random() < randomizedScore) break;
+        }
+
+        if (!bestCandidate) {
+          spacing = Math.max(0.1, spacing * 0.98);
+          const cell = heatCellMeta[Math.floor(Math.random() * heatCellMeta.length)];
+          bestCandidate = randomInRhinoHabitat(cell.row, cell.col);
+        }
+        rhinos.push(bestCandidate);
+      }
+      return rhinos;
+    };
+
+    const updateRhinoPositions = (rhinos, season, protectionByCell, maxProtectionScore, weightByCell) => {
+      rhinos.forEach((rhino) => {
+        // Represents day resting + mostly dusk/night movement in a daily time step.
+        if (Math.random() < 0.42) return;
+
+        let bestX = rhino.x;
+        let bestY = rhino.y;
+        let bestScore = rhinoHabitatScore(rhino.x, rhino.y, season, protectionByCell, maxProtectionScore, weightByCell);
+
+        for (let i = 0; i < 5; i += 1) {
+          const angle = Math.random() * Math.PI * 2;
+          const step = season === "dry" ? (0.12 + (Math.random() * 0.22)) : (0.16 + (Math.random() * 0.26));
+          const x = clamp(rhino.x + (Math.cos(angle) * step), xMin + 0.02, xMax - 0.02);
+          const y = clamp(rhino.y + (Math.sin(angle) * step), yMin + 0.02, yMax - 0.02);
+          if (!isRhinoHabitatPoint(x, y)) continue;
+          const nearestRhinoDist = rhinos.length
+            ? Math.min(...rhinos.filter((other) => other !== rhino).map((other) => distance(other, { x, y })))
+            : 1;
+          const spacingPenalty = nearestRhinoDist < 0.22 ? 0.25 : nearestRhinoDist < 0.35 ? 0.12 : 0;
+          const score = rhinoHabitatScore(x, y, season, protectionByCell, maxProtectionScore, weightByCell) - spacingPenalty;
+          if (score > bestScore || Math.random() < 0.12) {
+            bestScore = score;
+            bestX = x;
+            bestY = y;
+          }
+        }
+
+        rhino.x = bestX;
+        rhino.y = bestY;
+      });
+    };
+
+    const buildProtectionMap = () => {
+      const protectionByCell = new Map();
+      (window.ALLOCATIONS_DATA || []).forEach((entry) => {
+        const allocations = entry.allocations || {};
+        const score =
+          (Number(allocations["Foot patrol"] || 0) * 0.5) +
+          (Number(allocations["Horse patrol"] || 0) * 0.55) +
+          (Number(allocations["Vehicle patrol"] || 0) * 0.65) +
+          (Number(allocations["Security Cameras (S)"] || 0) * 0.2) +
+          (Number(allocations.CCTV || 0) * 0.2) +
+          (Number(allocations["Fixed Observation Towers (T)"] || 0) * 0.35) +
+          (Number(allocations["K9 Units"] || 0) * 0.35) +
+          (Number(allocations["Air Wing"] || 0) * 0.45) +
+          (Number(allocations["GPS Tracking Collars (G)"] || 0) * 0.3);
+        protectionByCell.set(toCellKey(entry.row, entry.col), score);
+      });
+      return protectionByCell;
+    };
+
+    const interceptionProbability = (x, y, season, protectionByCell, maxProtectionScore) => {
+      const { row, col } = toCellPosition(x, y);
+      const key = toCellKey(row, col);
+      const baseScore = protectionByCell.get(key) || 0;
+      const protectionNorm = clamp(baseScore / Math.max(1e-9, maxProtectionScore), 0, 1);
+      const roadBoost = clamp(1 - (nearestRoadDistance(x, y) / 3), 0, 1);
+      const borderBoost = clamp(1 - (nearestBorderDistance(x, y) / 2.6), 0, 1);
+      const waterBoost = clamp(1 - (nearestWaterholeDistance(x, y) / 2.8), 0, 1);
+
+      const seasonalMultiplier = season === "dry" ? 1.08 : 0.94;
+      const weightedContext = (0.45 * roadBoost) + (0.3 * borderBoost) + (0.25 * waterBoost);
+      const resourceDriven = Math.pow(protectionNorm, 0.82) * seasonalMultiplier;
+      const score = (0.015 + (0.74 * resourceDriven)) + (0.26 * weightedContext * (0.2 + (0.8 * protectionNorm)));
+      return clamp(score, 0.01, 0.95);
+    };
+
+    const sleep = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
+    const renderSimulationDots = (rhinos, hunters) => {
+      simLayer.innerHTML = "";
+      const shownRhinos = rhinos.slice(0, 320);
+      shownRhinos.forEach((rhino) => {
+        const [leftPercent, topPercent] = toScreenPercent(rhino.x, rhino.y);
+        const dot = document.createElement("div");
+        dot.className = "sim-dot sim-dot-rhino";
+        dot.style.left = `${leftPercent}%`;
+        dot.style.top = `${topPercent}%`;
+        simLayer.appendChild(dot);
+      });
+
+      const shownHunters = hunters.slice(0, 260);
+      shownHunters.forEach((hunter) => {
+        const [leftPercent, topPercent] = toScreenPercent(hunter.x, hunter.y);
+        const dot = document.createElement("div");
+        dot.className = "sim-dot sim-dot-hunter";
+        dot.style.left = `${leftPercent}%`;
+        dot.style.top = `${topPercent}%`;
+        simLayer.appendChild(dot);
+      });
+    };
+
+    const renderSpeciesSimulationDots = (speciesDotsByGroup) => {
+      simLayer.innerHTML = "";
+      speciesDotsByGroup.forEach(({ group, dots }) => {
+        dots.forEach((point) => {
+          const [leftPercent, topPercent] = toScreenPercent(point.x, point.y);
+          const dot = document.createElement("div");
+          dot.className = "sim-dot";
+          const size = (group.id === "birds" ? 4.5 : 5.4) + (group.importance * 1.8);
+          dot.style.width = `${size.toFixed(2)}px`;
+          dot.style.height = `${size.toFixed(2)}px`;
+          dot.style.left = `${leftPercent}%`;
+          dot.style.top = `${topPercent}%`;
+          dot.style.backgroundColor = group.color;
+          dot.style.border = "1px solid rgba(0, 0, 0, 0.55)";
+          dot.style.opacity = group.id === "birds" ? "0.55" : "0.78";
+          dot.title = group.label;
+          simLayer.appendChild(dot);
+        });
+      });
+    };
+
+    const sampleSpeciesPoint = (group, season) => {
+      let best = null;
+      let bestScore = -1;
+      for (let attempt = 0; attempt < 70; attempt += 1) {
+        const cell = heatCellMeta[Math.floor(Math.random() * heatCellMeta.length)];
+        const candidate = randomInCell(cell.row, cell.col);
+        const score = wildlifeHabitatScore(group.id, candidate.x, candidate.y, season) + (Math.random() * 0.08);
+        if (score > bestScore) {
+          bestScore = score;
+          best = candidate;
+        }
+        if (score > 0.86 && Math.random() < score) break;
+      }
+      return best || randomInCell(heatCellMeta[0].row, heatCellMeta[0].col);
+    };
+
+    const buildSpeciesSimulationPopulation = (groups, season) => groups.map((group) => {
+      const avgCount = averageRange(season === "dry" ? group.baseDry : group.baseWet);
+      const dotCount = clamp(Math.round((12 + (group.importance * 48) + (Math.log10(avgCount) * 8))), 20, 120);
+      const dots = [];
+      for (let i = 0; i < dotCount; i += 1) {
+        dots.push(sampleSpeciesPoint(group, season));
+      }
+      return { group, dots };
+    });
+
+    const updateSpeciesSimulationPopulation = (speciesDotsByGroup, season) => {
+      speciesDotsByGroup.forEach((groupDots) => {
+        const { group, dots } = groupDots;
+        dots.forEach((dot) => {
+          const restChance = group.id === "birds" ? 0.1 : 0.34;
+          if (Math.random() < restChance) return;
+          let bestX = dot.x;
+          let bestY = dot.y;
+          let bestScore = wildlifeHabitatScore(group.id, dot.x, dot.y, season);
+          for (let i = 0; i < 3; i += 1) {
+            const angle = Math.random() * Math.PI * 2;
+            const stepBase = group.id === "birds" ? 0.55 : 0.22;
+            const step = stepBase + (Math.random() * (group.id === "birds" ? 0.45 : 0.22));
+            const x = clamp(dot.x + (Math.cos(angle) * step), xMin + 0.02, xMax - 0.02);
+            const y = clamp(dot.y + (Math.sin(angle) * step), yMin + 0.02, yMax - 0.02);
+            if (!pointInPolygon([x, y], zonePolygon)) continue;
+            const score = wildlifeHabitatScore(group.id, x, y, season);
+            if (score > bestScore || Math.random() < 0.1) {
+              bestScore = score;
+              bestX = x;
+              bestY = y;
+            }
+          }
+          dot.x = bestX;
+          dot.y = bestY;
+        });
+      });
+    };
+
+    const runWildlifeSpeciesSimulation = async () => {
+      if (!heatCellMeta.length || simulationRunning) return;
+      simulationRunning = true;
+      runYearSimulationButton.disabled = true;
+      runYearSimulationButton.textContent = "Running...";
+      timelineFill.style.width = "0%";
+      timelineLabel.textContent = "Timeline";
+
+      const currentlyVisibleWildlife = toggleWildlife.checked;
+      wildlifeLayer.style.display = "none";
+
+      try {
+        const years = clamp(Math.floor(Number(resourceInputByKey[SIM_YEARS_KEY]?.value ?? 5)), 1, 30);
+        resourceInputByKey[SIM_YEARS_KEY].value = String(years);
+        const activeGroups = WILDLIFE_GROUPS.filter((group) => wildlifeToggleById[group.id]?.checked);
+        if (!activeGroups.length) {
+          simulationStatus.textContent = "Wildlife simulation: enable at least one species group toggle.";
+          return;
+        }
+
+        const totalDays = years * 365;
+        const updateStride = totalDays > 2500 ? 14 : totalDays > 1200 ? 10 : 6;
+        let displayedSeason = "dry";
+        let speciesDotsByGroup = buildSpeciesSimulationPopulation(activeGroups, displayedSeason);
+
+        for (let day = 0; day < totalDays; day += 1) {
+          const yearIndex = Math.floor(day / 365);
+          const dayInYear = day % 365;
+          const season = seasonForDay(dayInYear);
+          if (season !== displayedSeason && day % updateStride === 0) {
+            displayedSeason = season;
+            speciesDotsByGroup = buildSpeciesSimulationPopulation(activeGroups, displayedSeason);
+          } else {
+            updateSpeciesSimulationPopulation(speciesDotsByGroup, season);
+          }
+
+          if (day % updateStride === 0 || day === totalDays - 1) {
+            renderSpeciesSimulationDots(speciesDotsByGroup);
+            const progress = ((day + 1) / totalDays) * 100;
+            timelineFill.style.width = `${progress.toFixed(2)}%`;
+            timelineLabel.textContent = `Timeline: year ${yearIndex + 1}/${years}, day ${dayInYear + 1}/365`;
+            simulationStatus.textContent = `Wildlife simulation | Season: ${season} | Groups: ${activeGroups.length} | Displayed animals: ${speciesDotsByGroup.reduce((sum, g) => sum + g.dots.length, 0)}`;
+            await sleep(45);
+          }
+        }
+
+        timelineFill.style.width = "100%";
+        simulationStatus.textContent = `Wildlife simulation complete | Years: ${years} | Groups: ${activeGroups.length}`;
+      } finally {
+        simulationRunning = false;
+        runYearSimulationButton.disabled = false;
+        runYearSimulationButton.textContent = "Run Simulation";
+        if (currentlyVisibleWildlife) {
+          wildlifeLayer.style.display = "block";
+        }
+        renderWildlifeOverlay();
+      }
+    };
+
+    const runRhinoSimulationScenario = async ({
+      applyAllocationsFn,
+      runButton,
+      timelineFillElement,
+      timelineLabelElement,
+      statusElement,
+      runningPrefix,
+      completePrefix
+    }) => {
+      if (!heatCellMeta.length || simulationRunning) return;
+      simulationRunning = true;
+      runYearSimulationButton.disabled = true;
+      if (runControlSimulationButton) runControlSimulationButton.disabled = true;
+      runButton.disabled = true;
+      runButton.textContent = "Running...";
+      timelineFillElement.style.width = "0%";
+      timelineLabelElement.textContent = "Timeline";
+
+      try {
+        applyAllocationsFn();
+
+        const years = clamp(Math.floor(Number(resourceInputByKey[SIM_YEARS_KEY]?.value ?? 5)), 1, 30);
+        const huntersDryPerDay = clamp(Math.floor(Number(resourceInputByKey[HUNTERS_DRY_KEY]?.value ?? 6)), 0, 40);
+        const huntersWetPerDay = clamp(Math.floor(Number(resourceInputByKey[HUNTERS_WET_KEY]?.value ?? 4)), 0, 40);
+        const initialRhinoCount = clamp(Math.floor(Number(resourceInputByKey[START_RHINOS_KEY]?.value ?? 200)), 1, 1200);
+        resourceInputByKey[SIM_YEARS_KEY].value = String(years);
+        resourceInputByKey[HUNTERS_DRY_KEY].value = String(huntersDryPerDay);
+        resourceInputByKey[HUNTERS_WET_KEY].value = String(huntersWetPerDay);
+        resourceInputByKey[START_RHINOS_KEY].value = String(initialRhinoCount);
+        const protectionByCell = buildProtectionMap();
+        const maxProtectionScore = Math.max(1, ...Array.from(protectionByCell.values(), (v) => Number(v) || 0));
+        const cellWeightByKey = buildCellWeightScoreMap();
+        const rhinos = buildRhinoPopulation(initialRhinoCount, "dry", protectionByCell, maxProtectionScore, cellWeightByKey);
+        const borderSpawnPoints = borderOrderedForSimulation.length ? borderOrderedForSimulation : mapBorderCoordinates;
+        const entrySpawnPoints = entryPointsForSimulation.length ? entryPointsForSimulation : majorRoadCoordinates.slice(0, 24);
+        const spawnPool = [...borderSpawnPoints, ...entrySpawnPoints];
+        const hunters = [];
+        const yearlyStats = [];
+
+        for (let year = 0; year < years; year += 1) {
+          const inputPressure = (huntersDryPerDay + huntersWetPerDay) / 10;
+          yearlyStats.push({
+            poachedDry: 0,
+            poachedWet: 0,
+            interceptedDry: 0,
+            interceptedWet: 0,
+            targetPoached: Math.max(0, Math.round(97 * Math.pow(0.88, year) * inputPressure))
+          });
+        }
+
+        const totalDays = years * 365;
+        const updateStride = totalDays > 2200 ? 10 : totalDays > 1100 ? 6 : 3;
+
+        for (let day = 0; day < totalDays; day += 1) {
+          const yearIndex = Math.floor(day / 365);
+          const dayInYear = day % 365;
+          const season = seasonForDay(dayInYear);
+          updateRhinoPositions(rhinos, season, protectionByCell, maxProtectionScore, cellWeightByKey);
+          const yearScale = Math.pow(0.9, yearIndex);
+          const baseHunters = season === "dry" ? huntersDryPerDay : huntersWetPerDay;
+          const spawnEstimate = baseHunters * yearScale;
+          const spawnWhole = Math.floor(spawnEstimate);
+          const spawnCount = spawnWhole + (Math.random() < (spawnEstimate - spawnWhole) ? 1 : 0);
+
+          for (let s = 0; s < spawnCount; s += 1) {
+            const base = spawnPool[Math.floor(Math.random() * spawnPool.length)];
+            const spawn = jitterPoint(base, 0.15);
+            hunters.push({ x: spawn.x, y: spawn.y, age: 0 });
+          }
+
+          const yearData = yearlyStats[yearIndex];
+          for (let h = hunters.length - 1; h >= 0; h -= 1) {
+            const hunter = hunters[h];
+            hunter.age += 1;
+            if (!rhinos.length) break;
+
+            let targetIndex = 0;
+            let bestDistSq = Number.POSITIVE_INFINITY;
+            for (let i = 0; i < rhinos.length; i += 1) {
+              const dx = rhinos[i].x - hunter.x;
+              const dy = rhinos[i].y - hunter.y;
+              const distSq = (dx * dx) + (dy * dy);
+              const strength = getCellStrengthAtPoint(
+                rhinos[i].x,
+                rhinos[i].y,
+                protectionByCell,
+                maxProtectionScore,
+                cellWeightByKey
+              );
+              const saferCellPenalty = 1 + (1.15 * ((0.65 * strength.protectionNorm) + (0.35 * strength.weightNorm)));
+              const adjustedDistSq = distSq * saferCellPenalty;
+              if (adjustedDistSq < bestDistSq) {
+                bestDistSq = adjustedDistSq;
+                targetIndex = i;
+              }
+            }
+
+            const target = rhinos[targetIndex];
+            const dist = Math.hypot(target.x - hunter.x, target.y - hunter.y);
+            if (dist > 2.6) {
+              if (Math.random() < 0.55) {
+                hunters.splice(h, 1);
+                continue;
+              }
+            }
+            if (dist > 1e-9) {
+              const step = season === "dry" ? 0.2 : 0.17;
+              hunter.x += ((target.x - hunter.x) / dist) * Math.min(step, dist);
+              hunter.y += ((target.y - hunter.y) / dist) * Math.min(step, dist);
+            }
+
+            const interceptP = interceptionProbability(hunter.x, hunter.y, season, protectionByCell, maxProtectionScore);
+            if (Math.random() < interceptP) {
+              if (season === "dry") yearData.interceptedDry += 1;
+              else yearData.interceptedWet += 1;
+              hunters.splice(h, 1);
+              continue;
+            }
+
+            const dx = target.x - hunter.x;
+            const dy = target.y - hunter.y;
+            const nearTarget = Math.sqrt((dx * dx) + (dy * dy)) <= 0.22;
+            if (nearTarget) {
+              const poachedSoFar = yearData.poachedDry + yearData.poachedWet;
+              const hunterPressure = (huntersDryPerDay + huntersWetPerDay) / 10;
+              let poachChance = season === "dry" ? 0.16 : 0.11;
+              poachChance *= clamp(0.55 + (hunterPressure * 0.2), 0.45, 1.2);
+              poachChance *= (1 - Math.min(0.62, interceptP * 0.72));
+              if (poachedSoFar >= yearData.targetPoached) {
+                poachChance *= 0.08;
+              } else {
+                const daysLeft = Math.max(1, 365 - dayInYear);
+                const urgency = (yearData.targetPoached - poachedSoFar) / daysLeft;
+                poachChance *= clamp(0.62 + (urgency * 0.28), 0.4, 0.95);
+              }
+
+              if (Math.random() < poachChance) {
+                rhinos.splice(targetIndex, 1);
+                if (season === "dry") yearData.poachedDry += 1;
+                else yearData.poachedWet += 1;
+              }
+              hunters.splice(h, 1);
+              continue;
+            }
+
+            const maxAge = season === "dry" ? 8 : 10;
+            if (hunter.age > maxAge) hunters.splice(h, 1);
+          }
+
+          if (day % updateStride === 0 || day === totalDays - 1 || rhinos.length === 0) {
+            renderSimulationDots(rhinos, hunters);
+            const progress = ((day + 1) / totalDays) * 100;
+            timelineFillElement.style.width = `${progress.toFixed(2)}%`;
+            timelineLabelElement.textContent = `Timeline: year ${yearIndex + 1}/${years}, day ${dayInYear + 1}/365`;
+            const poachedToDate = yearlyStats
+              .reduce((sum, row) => sum + row.poachedDry + row.poachedWet, 0);
+            statusElement.textContent = `${runningPrefix} | Rhinos: ${rhinos.length}/${initialRhinoCount} | Poached: ${poachedToDate} | Active hunters: ${hunters.length}`;
+            await sleep(38);
+          }
+
+          if (!rhinos.length) break;
+        }
+
+        renderSimulationDots(rhinos, hunters);
+        const poachedByYearText = yearlyStats
+          .map((row, index) => `Y${index + 1}:${row.poachedDry + row.poachedWet}`)
+          .join(" | ");
+        const poachedTotal = yearlyStats
+          .reduce((sum, row) => sum + row.poachedDry + row.poachedWet, 0);
+        const interceptedTotal = yearlyStats
+          .reduce((sum, row) => sum + row.interceptedDry + row.interceptedWet, 0);
+        statusElement.textContent = `${completePrefix} | Start rhinos: ${initialRhinoCount} | Remaining: ${rhinos.length} | Poached total: ${poachedTotal} | Hunters stopped: ${interceptedTotal} | ${poachedByYearText}`;
+        timelineFillElement.style.width = "100%";
+        return {
+          initialRhinoCount,
+          remaining: rhinos.length,
+          poachedTotal,
+          interceptedTotal
+        };
+      } finally {
+        simulationRunning = false;
+        runYearSimulationButton.disabled = false;
+        if (runControlSimulationButton) runControlSimulationButton.disabled = false;
+        runButton.disabled = false;
+        runYearSimulationButton.textContent = "Run Simulation";
+        if (runControlSimulationButton) runControlSimulationButton.textContent = "Run Control Simulation";
+      }
+    };
+
+    const runYearSimulation = async () => {
+      const result = await runRhinoSimulationScenario({
+        applyAllocationsFn: applyAutoAllocations,
+        runButton: runYearSimulationButton,
+        timelineFillElement: timelineFill,
+        timelineLabelElement: timelineLabel,
+        statusElement: simulationStatus,
+        runningPrefix: "Running",
+        completePrefix: "Simulation complete"
+      });
+      if (result) lastOptimizedRhinoResult = result;
+    };
+
+    const runControlSimulation = async () => {
+      const mode = resourceInputByKey[SIM_MODE_KEY]?.value === "rhino" ? "rhino" : "wildlife";
+      if (mode !== "rhino") {
+        controlSimulationStatus.textContent = "Control case uses Rhino vs Hunters mode. Switch simulation mode to Rhino.";
+        return;
+      }
+
+      const result = await runRhinoSimulationScenario({
+        applyAllocationsFn: applyEvenControlAllocations,
+        runButton: runControlSimulationButton,
+        timelineFillElement: controlTimelineFill,
+        timelineLabelElement: controlTimelineLabel,
+        statusElement: controlSimulationStatus,
+        runningPrefix: "Control running",
+        completePrefix: "Control complete (even spread)"
+      });
+
+      if (result && lastOptimizedRhinoResult) {
+        const remainingDelta = result.remaining - lastOptimizedRhinoResult.remaining;
+        const poachedDelta = result.poachedTotal - lastOptimizedRhinoResult.poachedTotal;
+        const remainingText = remainingDelta === 0 ? "no change in rhinos remaining" :
+          (remainingDelta < 0 ? `${Math.abs(remainingDelta)} fewer rhinos remaining` : `${remainingDelta} more rhinos remaining`);
+        const poachedText = poachedDelta === 0 ? "no change in poaching" :
+          (poachedDelta > 0 ? `${poachedDelta} more poached` : `${Math.abs(poachedDelta)} fewer poached`);
+        controlSimulationStatus.textContent += ` | Delta vs optimized: ${remainingText}; ${poachedText}.`;
+      } else if (result) {
+        controlSimulationStatus.textContent += " | Run the optimized simulation first to see a direct harm comparison.";
+      }
+    };
+
+    const runSelectedSimulation = async () => {
+      const mode = resourceInputByKey[SIM_MODE_KEY]?.value === "rhino" ? "rhino" : "wildlife";
+      if (mode === "rhino") {
+        await runYearSimulation();
+        return;
+      }
+      await runWildlifeSpeciesSimulation();
+    };
+
+    const parseSimpleCsv = (csvText) => {
+      const lines = csvText.trim().split(/\r?\n/);
+      if (lines.length < 2) return [];
+      const headers = lines[0].split(",").map((h) => h.trim());
+      return lines.slice(1).map((line) => {
+        const values = line.split(",").map((v) => v.trim());
+        const row = {};
+        headers.forEach((h, i) => {
+          row[h] = values[i] ?? "";
+        });
+        return row;
+      });
+    };
+
+    const renderHeatFromCellImportanceCsv = async () => {
+      try {
+        let validRows = [];
+
+        if (Array.isArray(window.CELL_IMPORTANCE_DATA) && window.CELL_IMPORTANCE_DATA.length) {
+          validRows = window.CELL_IMPORTANCE_DATA
+            .map((r) => ({
+              row: Number(r.row),
+              col: Number(r.col),
+              weight: Number(r.weight)
+            }))
+            .filter((r) =>
+              Number.isFinite(r.row) &&
+              Number.isFinite(r.col) &&
+              Number.isFinite(r.weight) &&
+              r.row >= 1 &&
+              r.row <= 8 &&
+              r.col >= 1 &&
+              r.col <= 20
+            );
+        } else {
+          const response = await fetch("Cell Importance.csv");
+          if (!response.ok) return;
+          const csvText = await response.text();
+          const rows = parseSimpleCsv(csvText);
+          if (!rows.length) return;
+
+          validRows = rows
+            .map((r) => ({
+              row: Number(r.row),
+              col: Number(r.col),
+              weight: Number(r.Weight)
+            }))
+            .filter((r) =>
+              Number.isFinite(r.row) &&
+              Number.isFinite(r.col) &&
+              Number.isFinite(r.weight) &&
+              r.row >= 1 &&
+              r.row <= 8 &&
+              r.col >= 1 &&
+              r.col <= 20
+            );
+        }
+
+        if (!validRows.length) return;
+
+        validRows = validRows.filter((r) =>
+            Number.isFinite(r.row) &&
+            Number.isFinite(r.col) &&
+            Number.isFinite(r.weight) &&
+            r.row >= 1 &&
+            r.row <= 8 &&
+            r.col >= 1 &&
+            r.col <= 20
+          );
+        validRows = validRows.filter((r) => isCellInsidePark(r.row, r.col));
+        if (!validRows.length) return;
+
+        const weights = validRows.map((r) => r.weight);
+        const minW = Math.min(...weights);
+        const maxW = Math.max(...weights);
+        const span = Math.max(maxW - minW, 1e-9);
+
+        // Non-linear urgency bands for clearer visual priority grouping.
+        const q = [...weights].sort((a, b) => a - b);
+        const qAt = (p) => q[Math.min(q.length - 1, Math.max(0, Math.floor((q.length - 1) * p)))];
+        const p50 = qAt(0.5);
+        const p75 = qAt(0.75);
+        const p90 = qAt(0.9);
+
+        heatLayer.innerHTML = "";
+        heatCellMeta = [];
+        validRows.forEach((r) => {
+          const t = (r.weight - minW) / span;
+          const centerX = xMin + ((r.col - 0.5) * (xMax - xMin) / 20);
+          const centerY = yMax - ((r.row - 0.5) * (yMax - yMin) / 8);
+          const insideZone = pointInPolygon([centerX, centerY], zonePolygon);
+          let color = "rgba(255, 235, 235, 0.18)";
+          let urgency = "Non urgent";
+
+          if (insideZone) {
+            if (r.weight >= p90) {
+              color = "rgba(140, 0, 0, 0.9)";
+              urgency = "Urgent";
+            } else if (r.weight >= p75) {
+              color = "rgba(200, 0, 0, 0.74)";
+              urgency = "Secondary urgent";
+            } else if (r.weight >= p50) {
+              color = "rgba(255, 85, 85, 0.54)";
+              urgency = "Kind of urgent";
+            }
+          } else {
+            const alpha = 0.04 + (0.12 * t);
+            color = `rgba(180, 0, 0, ${alpha.toFixed(3)})`;
+            urgency = "Outside zone";
+          }
+
+          const cell = document.createElement("div");
+          cell.className = "heat-cell";
+          cell.style.gridRow = String(r.row);
+          cell.style.gridColumn = String(r.col);
+          cell.style.backgroundColor = color;
+          cell.dataset.row = String(r.row);
+          cell.dataset.col = String(r.col);
+          cell.dataset.weight = String(r.weight);
+          cell.dataset.urgency = urgency;
+          const label = document.createElement("span");
+          label.className = "holistic-cell-label";
+          label.textContent = "--";
+          cell.appendChild(label);
+          heatLayer.appendChild(cell);
+          heatCellMeta.push({
+            row: r.row,
+            col: r.col,
+            weight: r.weight,
+            centerX,
+            centerY,
+            insideZone
+          });
+        });
+        updateHolisticProtectionUI();
+      } catch (err) {
+        console.warn("Could not load Cell Importance.csv", err);
+      }
+    };
+
+    const [originLeftPercent, originTopPercent] = toScreenPercent(0, 0);
+    axisY.style.left = `${originLeftPercent}%`;
+    axisX.style.top = `${originTopPercent}%`;
+    originLabel.style.left = `${originLeftPercent}%`;
+    originLabel.style.top = `${originTopPercent}%`;
+
+    coordinates.forEach(([x, y]) => {
+      const point = document.createElement("div");
+      point.className = "point";
+
+      const [leftPercent, topPercent] = toScreenPercent(x, y);
+
+      point.style.left = `${leftPercent}%`;
+      point.style.top = `${topPercent}%`;
+      point.title = `(${x}, ${y})`;
+
+      pointsLayer.appendChild(point);
+    });
+
+    const roadPoints = majorRoadCoordinates
+      .map(([x, y]) => {
+        const [leftPercent, topPercent] = toScreenPercent(x, y);
+        return `${leftPercent},${topPercent}`;
+      })
+      .join(" ");
+
+    const majorOutline = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+    majorOutline.setAttribute("points", roadPoints);
+    majorOutline.setAttribute("class", "major-road-outline");
+    roadLinesGroup.appendChild(majorOutline);
+
+    const majorLine = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+    majorLine.setAttribute("points", roadPoints);
+    majorLine.setAttribute("class", "major-road-line");
+    roadLinesGroup.appendChild(majorLine);
+
+    const roadLabelPoint = majorRoadCoordinates[Math.floor(majorRoadCoordinates.length * 0.65)];
+    const [roadLabelLeft, roadLabelTop] = toScreenPercent(roadLabelPoint[0], roadLabelPoint[1]);
+    majorRoadLabel.style.left = `${roadLabelLeft}%`;
+    majorRoadLabel.style.top = `${roadLabelTop}%`;
+
+    const findNearestMajorPoint = ([mx, my]) => {
+      let nearest = majorRoadCoordinates[0];
+      let bestDistanceSq = Number.POSITIVE_INFINITY;
+      majorRoadCoordinates.forEach(([bx, by]) => {
+        const dx = mx - bx;
+        const dy = my - by;
+        const distanceSq = dx * dx + dy * dy;
+        if (distanceSq < bestDistanceSq) {
+          bestDistanceSq = distanceSq;
+          nearest = [bx, by];
+        }
+      });
+      return { nearest, bestDistanceSq };
+    };
+
+    const renderMinorRoad = (coords) => {
+      const roadPath = uncrossPolyline(coords);
+
+      const roadPoints = roadPath
+        .map(([x, y]) => {
+          const [leftPercent, topPercent] = toScreenPercent(x, y);
+          return `${leftPercent},${topPercent}`;
+        })
+        .join(" ");
+
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+      line.setAttribute("points", roadPoints);
+      line.setAttribute("class", "minor-road-line");
+      roadLinesGroup.appendChild(line);
+
+      const roadStart = roadPath[0];
+      const roadEnd = roadPath[roadPath.length - 1];
+      const startMatch = findNearestMajorPoint(roadStart);
+      const endMatch = findNearestMajorPoint(roadEnd);
+
+      const chosenMinorPoint = startMatch.bestDistanceSq <= endMatch.bestDistanceSq ? roadStart : roadEnd;
+      const chosenMajorPoint = startMatch.bestDistanceSq <= endMatch.bestDistanceSq ? startMatch.nearest : endMatch.nearest;
+
+      const [connectorX1, connectorY1] = toScreenPercent(chosenMinorPoint[0], chosenMinorPoint[1]);
+      const [connectorX2, connectorY2] = toScreenPercent(chosenMajorPoint[0], chosenMajorPoint[1]);
+      const connector = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      connector.setAttribute("x1", connectorX1);
+      connector.setAttribute("y1", connectorY1);
+      connector.setAttribute("x2", connectorX2);
+      connector.setAttribute("y2", connectorY2);
+      connector.setAttribute("class", "minor-road-line");
+      roadLinesGroup.appendChild(connector);
+    };
+
+    renderMinorRoad(minorRoadCoordinates);
+    renderMinorRoad(minorRoadCoordinates2);
+    renderMinorRoad(minorRoadCoordinates3);
+    renderMinorRoad(minorRoadCoordinates4);
+    renderMinorRoad(minorRoadCoordinates5);
+    renderMinorRoad(minorRoadCoordinates6);
+    renderMinorRoad(minorRoadCoordinates7);
+    renderMinorRoad(minorRoadCoordinates8);
+
+    const borderSource = removeSequentialDuplicates(mapBorderCoordinates);
+    const topStart = [-0.8128, 2.0846];
+    const topA = [-0.6424, 2.845];
+    const topB = [-0.7473, 2.3205];
+    const topLeft = [-0.5375, 3.3956];
+    const topRight = [8.7184, 3.3956];
+
+    const borderRemainder = borderSource.filter((p) =>
+      !samePoint(p, topStart) &&
+      !samePoint(p, topA) &&
+      !samePoint(p, topB) &&
+      !samePoint(p, topLeft) &&
+      !samePoint(p, topRight)
+    );
+
+    const borderOrdered = [topStart, topA, topB, topLeft, topRight, ...borderRemainder];
+    borderOrderedForSimulation = borderOrdered.slice();
+    entryPointsForSimulation = majorRoadCoordinates.filter(([x, y]) => nearestBorderDistance(x, y) < 0.4);
+    borderCellKeys = new Set(
+      borderOrdered.map(([x, y]) => {
+        const { row, col } = toCellPosition(x, y);
+        return toCellKey(row, col);
+      })
+    );
+
+    const borderPoints = borderOrdered
+      .map(([x, y]) => {
+        const [leftPercent, topPercent] = toScreenPercent(x, y);
+        return `${leftPercent},${topPercent}`;
+      })
+      .join(" ");
+
+    const borderPolygon = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+    borderPolygon.setAttribute("points", borderPoints);
+    borderPolygon.setAttribute("class", "map-border-line");
+    borderGroup.appendChild(borderPolygon);
+    fillMainBorder.setAttribute("points", borderPoints);
+
+    const baseSaltBasin = removeSequentialDuplicates(saltBasinCoordinates);
+    const scaledSaltBasinRaw = scalePolygon(baseSaltBasin, 0.94);
+    const originalTopY = Math.max(...baseSaltBasin.map((p) => p[1]));
+    const scaledTopY = Math.max(...scaledSaltBasinRaw.map((p) => p[1]));
+    const liftY = originalTopY - scaledTopY;
+    const shiftX = -0.11;
+    const scaledSaltBasin = scaledSaltBasinRaw.map(([x, y]) => [x + shiftX, y + liftY]);
+    activeSaltBasinPolygon = scaledSaltBasin.slice();
+
+    const saltBasinPoints = scaledSaltBasin
+      .map(([x, y]) => {
+        const [leftPercent, topPercent] = toScreenPercent(x, y);
+        return `${leftPercent},${topPercent}`;
+      })
+      .join(" ");
+
+    const saltBasinPolygon = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+    saltBasinPolygon.setAttribute("points", saltBasinPoints);
+    saltBasinPolygon.setAttribute("class", "salt-basin-line");
+    borderGroup.appendChild(saltBasinPolygon);
+    fillSaltBasin.setAttribute("points", saltBasinPoints);
+
+    const updateLayerVisibility = () => {
+      pointsLayer.style.display = toggleWells.checked ? "block" : "none";
+      roadLinesGroup.style.display = toggleRoads.checked ? "block" : "none";
+      axisX.style.display = toggleAxes.checked ? "block" : "none";
+      axisY.style.display = toggleAxes.checked ? "block" : "none";
+      gridLayer.style.display = toggleGrid.checked ? "block" : "none";
+      heatLayer.classList.toggle("show-holistic", Boolean(toggleHolisticGrid?.checked));
+      wildlifeLayer.style.display = toggleWildlife.checked ? "block" : "none";
+
+      if (toggleColors.checked) {
+        fillMainBorder.style.display = "block";
+        fillSaltBasin.style.display = "block";
+      } else {
+        fillMainBorder.style.display = "none";
+        fillSaltBasin.style.display = "none";
+      }
+    };
+
+    toggleWells.addEventListener("change", updateLayerVisibility);
+    toggleRoads.addEventListener("change", updateLayerVisibility);
+    toggleAxes.addEventListener("change", updateLayerVisibility);
+    toggleColors.addEventListener("change", updateLayerVisibility);
+    toggleGrid.addEventListener("change", updateLayerVisibility);
+    toggleHolisticGrid.addEventListener("change", updateLayerVisibility);
+    toggleWildlife.addEventListener("change", () => {
+      updateLayerVisibility();
+      renderWildlifeOverlay();
+    });
+    applyAutoAllocationsButton.addEventListener("click", applyAutoAllocations);
+    runYearSimulationButton.addEventListener("click", runSelectedSimulation);
+    if (runControlSimulationButton) {
+      runControlSimulationButton.addEventListener("click", runControlSimulation);
+    }
+    updateLayerVisibility();
+
+    buildWildlifeToggles();
+    buildResourceInputs(createDefaultInputs());
+    renderHeatFromCellImportanceCsv().then(() => {
+      applyAutoAllocations();
+      renderWildlifeOverlay();
+    });
+
+  </script>
+</body>
+</html>
